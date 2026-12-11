@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using SRMultiplayer.Networking;
 using SRMultiplayer.Packets;
 using System;
@@ -16,6 +16,9 @@ namespace SRMultiplayer.Patches
         static void Postfix(Identifiable __instance)
         {
             if (!Globals.IsMultiplayer || Globals.HandlePacket || __instance.id == Identifiable.Id.NONE || Identifiable.SCENE_OBJECTS.Contains(__instance.id)) return;
+
+            // Leaving the world destroys every local actor; those are not real destroys (see Patch_SceneTeardown).
+            if (!Globals.GameLoaded) return;
 
             var netActor = __instance.GetComponent<NetworkActor>();
             if (netActor != null)

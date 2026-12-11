@@ -1,4 +1,4 @@
-﻿#if Standalone
+#if Standalone
 using HarmonyLib;
 using Newtonsoft.Json;
 using SRMultiplayer.Networking;
@@ -71,6 +71,7 @@ namespace SRMultiplayer
             //initialize harmony and init the patches
             var harmony = new Harmony("saty.mod.srmp");
             harmony.PatchAll(Assembly.GetExecutingAssembly());
+            Patches.ApplicationQuitGuard.Install();
 
             //mark the mod as a background task
             Application.runInBackground = true;

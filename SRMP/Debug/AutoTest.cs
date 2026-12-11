@@ -199,6 +199,13 @@ namespace SRMultiplayer
                     SRSingleton<GameContext>.Instance.AutoSaveDirector.SaveAllNow();
                     Out("saved");
                     break;
+                case "menu": // leave to the main menu like PauseMenu.Quit does (without the save step)
+                    SRSingleton<SceneContext>.Instance.OnSessionEnded();
+                    SceneManager.LoadScene("MainMenu");
+                    break;
+                case "disconnect":
+                    SRSingleton<NetworkClient>.Instance.Disconnect();
+                    break;
                 case "quit":
                     Application.Quit();
                     break;
