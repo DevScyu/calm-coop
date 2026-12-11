@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using SRMultiplayer.Networking;
 using SRMultiplayer.Packets;
 using System;
@@ -19,7 +19,9 @@ namespace SRMultiplayer.Patches
             if (!Globals.IsMultiplayer || Globals.HandlePacket) return true;
 
             var netActor = col.GetComponent<NetworkActor>();
-            if (netActor != null && netActor.IsLocal)
+            // The food's owner simulates the eat (and announces it). Food nobody owns is eaten by the host,
+            // as for slimes (SlimeEatAuthority), so it can't sit uneaten forever.
+            if (netActor != null && (netActor.IsLocal || (netActor.Owner == 0 && Globals.IsServer)))
             {
                 return true;
             }

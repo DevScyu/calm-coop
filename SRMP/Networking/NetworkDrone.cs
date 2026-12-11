@@ -1,4 +1,4 @@
-﻿using MonomiPark.SlimeRancher.Regions;
+using MonomiPark.SlimeRancher.Regions;
 using SRMultiplayer.Packets;
 using System;
 using System.Collections.Generic;
@@ -59,6 +59,7 @@ namespace SRMultiplayer.Networking
         {
             if (IsLocal)
             {
+                if (Drone?.droneModel?.siteId == null) return; // still being set up; nothing to announce yet
                 m_MovementUpdateTimer -= Time.deltaTime;
                 if (m_MovementUpdateTimer <= 0)
                 {

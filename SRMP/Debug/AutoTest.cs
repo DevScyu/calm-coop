@@ -219,6 +219,43 @@ namespace SRMultiplayer
                     Out("plots " + string.Join(" | ", scene.GameModel.AllLandPlots().Select(kv =>
                         kv.Key + ":" + kv.Value.typeId + "[" + string.Join(",", kv.Value.upgrades.Select(u => u.ToString()).OrderBy(x => x)) + "]")));
                     break;
+                case "gordos": // gordos [r]: eaten/target of gordos near the player
+                    {
+                        float r = a.Length > 1 ? float.Parse(a[1]) : 40f;
+                        var me = SRSingleton<SceneContext>.Instance.Player.transform.position;
+                        Out("gordos " + string.Join(" | ", UnityEngine.Object.FindObjectsOfType<GordoEat>()
+                            .Where(g => (g.transform.position - me).magnitude <= r)
+                            .Select(g => $"{g.name}@{g.transform.position} eaten={g.GetEatenCount()}/{g.GetTargetCount()}")));
+                    }
+                    break;
+                case "gordofeed": // gordofeed [r]: offer every food item within r of the nearest gordo to it, as its mouth trigger would
+                    {
+                        float r = a.Length > 1 ? float.Parse(a[1]) : 12f;
+                        var me = SRSingleton<SceneContext>.Instance.Player.transform.position;
+                        var g = UnityEngine.Object.FindObjectsOfType<GordoEat>().OrderBy(x => (x.transform.position - me).sqrMagnitude).First();
+                        int offered = 0, ate = 0;
+                        foreach (var id in UnityEngine.Object.FindObjectsOfType<Identifiable>().Where(i => (i.transform.position - g.transform.position).magnitude <= r && Identifiable.IsFood(i.id)).ToList())
+                        {
+                            offered++;
+                            if (g.MaybeEat(id.GetComponent<Collider>())) ate++;
+                        }
+                        Out($"gordofeed {g.name} offered={offered} ate={ate} eaten={g.GetEatenCount()}/{g.GetTargetCount()}");
+                    }
+                    break;
+                case "collect": // collect PLOT_ID: press the plort collector's button
+                    scene.GameModel.AllLandPlots()[a[1]].gameObj.GetComponentInChildren<PlortCollector>().StartCollection();
+                    Out("started collection on " + a[1]);
+                    break;
+                case "collector": // collector PLOT_ID: what the plot's storage holds and how many plorts are being pulled
+                    {
+                        var plot = scene.GameModel.AllLandPlots()[a[1]].gameObj;
+                        var c = plot.GetComponentInChildren<PlortCollector>();
+                        var st = plot.GetComponentInChildren<SiloStorage>();
+                        var ammo = st?.GetRelevantAmmo();
+                        Out($"collector {a[1]} plotOwner={(plot.GetComponent<NetworkLandplot>()?.IsLocal == true ? "me" : "other")} at {plot.transform.position} collector={(c != null)} pulling={(c == null ? 0 : c.joints.Count)} storage=" +
+                            (ammo == null ? "none" : string.Join(",", Enumerable.Range(0, ammo.GetUsableSlotCount()).Where(i => ammo.GetSlotCount(i) > 0).Select(i => ammo.GetSlotName(i) + "x" + ammo.GetSlotCount(i)))));
+                    }
+                    break;
                 case "plotupgrade": // plotupgrade PLOT_ID UPGRADE [silent]
                     {
                         var model = scene.GameModel.AllLandPlots()[a[1]];
