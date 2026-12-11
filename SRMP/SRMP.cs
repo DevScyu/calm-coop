@@ -1,4 +1,4 @@
-﻿using MonomiPark.SlimeRancher.Persist;
+using MonomiPark.SlimeRancher.Persist;
 using MonomiPark.SlimeRancher.Regions;
 using SRMultiplayer.Networking;
 using SRMultiplayer.Packets;
@@ -150,6 +150,7 @@ namespace SRMultiplayer
             Globals.DisableAchievements = false;
             Globals.GameLoaded = false;
             Globals.ClientLoaded = false;
+            Patches.SlimeEatAuthority.Pending.Clear();
             Globals.LocalPlayer = null;
             Globals.Audios.Clear();
             Globals.Actors.Clear();

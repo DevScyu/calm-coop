@@ -155,6 +155,25 @@ namespace SRMultiplayer
                         Out($"spawned {n} {a[1]} at {at}");
                         break;
                     }
+                case "feed": // feed SLIME_ID FOOD_ID n  -> drop food right on top of the nearest slime of that type
+                    {
+                        var slimeId = Id(a[1]);
+                        var p = scene.Player.transform.position;
+                        var slime = UnityEngine.Object.FindObjectsOfType<Identifiable>()
+                            .Where(x => x.id == slimeId)
+                            .OrderBy(x => (x.transform.position - p).sqrMagnitude).FirstOrDefault();
+                        if (slime == null) { Out("feed: no " + slimeId + " found"); break; }
+                        var prefab = SRSingleton<GameContext>.Instance.LookupDirector.GetPrefab(Id(a[2]));
+                        int n = int.Parse(a[3]);
+                        for (int i = 0; i < n; i++)
+                            SRBehaviour.InstantiateActor(prefab, scene.GameModel.player.currRegionSetId,
+                                slime.transform.position + Vector3.up * (1.2f + i * 0.8f), Quaternion.identity, false);
+                        Out($"fed {n} {a[2]} to {slimeId} {Debugging.EatTrace.Who(slime.gameObject)} at {slime.transform.position}");
+                        break;
+                    }
+                case "stats":
+                    Debugging.EatTrace.Log("STATS");
+                    break;
                 case "count": // count [radius]  -> counts every identifiable type near the player, with owners
                     {
                         float r = a.Length > 1 ? float.Parse(a[1]) : 40f;
