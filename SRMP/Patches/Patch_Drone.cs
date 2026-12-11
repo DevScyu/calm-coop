@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using SRMultiplayer.Networking;
 using SRMultiplayer.Packets;
 using System;
@@ -19,6 +19,7 @@ namespace SRMultiplayer.Patches
             var netDrone = __instance.gameObject.AddComponent<NetworkDrone>();
             netDrone.Drone = __instance;
             netDrone.Region = __instance.GetComponentInParent<NetworkRegion>(true);
+            __instance.gameObject.AddComponent<DroneWatchdog>();
         }
     }
 }

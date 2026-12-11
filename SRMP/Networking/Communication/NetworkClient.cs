@@ -1,4 +1,4 @@
-﻿using Lidgren.Network;
+using Lidgren.Network;
 using SRMultiplayer.Packets;
 using System;
 using System.Collections.Generic;
@@ -40,6 +40,7 @@ namespace SRMultiplayer.Networking
             config.EnableMessageType(NetIncomingMessageType.NatIntroductionSuccess);
             config.EnableMessageType(NetIncomingMessageType.DiscoveryResponse);
 
+            AutoTest.ApplyLag(config);
             m_Client = new NetClient(config);
             m_Client.Start();
         }

@@ -25,6 +25,26 @@ namespace SRMultiplayer
 
         public static bool Active { get; private set; }
 
+        /// <summary>
+        /// Test builds only (compiled with DEBUG): simulate a real internet link with -srmp-lag MS
+        /// (one-way, plus up to half again at random) and -srmp-loss FRACTION.
+        /// </summary>
+        public static void ApplyLag(Lidgren.Network.NetPeerConfiguration config)
+        {
+#if DEBUG
+            var args = Environment.GetCommandLineArgs();
+            var lag = Arg(args, "-srmp-lag");
+            var loss = Arg(args, "-srmp-loss");
+            if (lag != null)
+            {
+                config.SimulatedMinimumLatency = float.Parse(lag) / 1000f;
+                config.SimulatedRandomLatency = float.Parse(lag) / 2000f;
+            }
+            if (loss != null) config.SimulatedLoss = float.Parse(loss, System.Globalization.CultureInfo.InvariantCulture);
+            if (lag != null || loss != null) SRMP.Log($"Simulating lag {lag}ms loss {loss}", "AUTOTEST");
+#endif
+        }
+
         private static string Arg(string[] args, string name)
         {
             int i = Array.IndexOf(args, name);
@@ -202,6 +222,59 @@ namespace SRMultiplayer
                         Out($"added plot upgrade {up} to {a[1]}{(silent ? " (not announced)" : "")}");
                         break;
                     }
+                case "sites": // sites [radius] -> gadget sites near the player
+                    {
+                        float r = a.Length > 1 ? float.Parse(a[1]) : 60f;
+                        var p = scene.Player.transform.position;
+                        Out("sites " + string.Join(" | ", scene.GameModel.AllGadgetSites()
+                            .Where(kv => kv.Value.transform != null && (kv.Value.transform.position - p).magnitude <= r)
+                            .Select(kv => $"{kv.Key}@{kv.Value.transform.position}:{(kv.Value.HasAttached() ? kv.Value.attached.ident.ToString() : "empty")}")));
+                        break;
+                    }
+                case "placedrone": // placedrone SITE_ID
+                    {
+                        var site = scene.GameModel.AllGadgetSites()[a[1]];
+                        var prefab = SRSingleton<GameContext>.Instance.LookupDirector.GetGadgetDefinition(Gadget.Id.DRONE).prefab;
+                        scene.GameModel.InstantiateGadget(prefab, site);
+                        if (Globals.IsMultiplayer) // what PlaceGadgetUI_Place announces when a player places one
+                            new Packets.PacketGadgetSpawn() { ID = a[1], Ident = (ushort)Gadget.Id.DRONE, Rotation = site.attached.transform.eulerAngles.y }.Send();
+                        Out("placed drone on " + a[1]);
+                        break;
+                    }
+                case "droneids":
+                    {
+                        var g = UnityEngine.Object.FindObjectsOfType<DroneGadget>().FirstOrDefault();
+                        if (g == null) { Out("droneids: no drone"); break; }
+                        var md = g.metadata;
+                        Out("targets: " + string.Join(" ", md.targets.Select(t => t.id)));
+                        Out("sources: " + string.Join(" ", md.sources.Select(t => t.id)));
+                        Out("destinations: " + string.Join(" ", md.destinations.Select(t => t.id)));
+                        break;
+                    }
+                case "droneprog": // droneprog SITE_ID TARGET SOURCE DESTINATION  (program slot 0)
+                    {
+                        var site = scene.GameModel.AllGadgetSites()[a[1]];
+                        var g = site.attached.transform.GetComponent<DroneGadget>();
+                        var data = g.droneModel.programs.ToArray();
+                        data[0] = new MonomiPark.SlimeRancher.DataModel.DroneModel.ProgramData { target = a[2], source = a[3], destination = a[4] };
+                        g.SetPrograms(g.ProgramsFromData(data));
+                        Out("programmed drone on " + a[1]);
+                        break;
+                    }
+                case "drones":
+                    foreach (var g in UnityEngine.Object.FindObjectsOfType<DroneGadget>())
+                    {
+                        var d = g.drone;
+                        var b = d.plexer.currBehaviour;
+                        string st = b is DroneProgram dp ? dp.state.ToString() : b is DroneSubbehaviourDumpAmmo da ? da.state.ToString() : "";
+                        var nd = d.GetComponent<NetworkDrone>();
+                        Out($"drone {g.droneModel.siteId} owner={(nd != null && nd.Region != null ? (nd.IsLocal ? "me" : "other") : "?")} behaviour={(b == null ? "none" : b.GetType().Name)} {st} ammo={(d.ammo.IsEmpty() ? "empty" : d.ammo.GetSlotName(0) + "x" + d.ammo.GetSlotCount(0))} pos={d.transform.position}");
+                    }
+                    break;
+                case "landmarks": // gordo positions, for teleporting to other zones in tests
+                    Out("landmarks " + string.Join(" | ", Resources.FindObjectsOfTypeAll<GordoEat>().Where(g => g.gameObject.scene.IsValid())
+                        .Select(g => g.name + "@" + g.transform.position + " " + g.GetComponentInParent<MonomiPark.SlimeRancher.Regions.Region>()?.setId)));
+                    break;
                 case "stats":
                     Debugging.EatTrace.Log("STATS");
                     break;

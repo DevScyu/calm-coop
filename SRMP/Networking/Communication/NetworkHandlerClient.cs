@@ -1,8 +1,9 @@
-﻿using DG.Tweening;
+using DG.Tweening;
 using Lidgren.Network;
 using MonomiPark.SlimeRancher.DataModel;
 using MonomiPark.SlimeRancher.Regions;
 using SRMultiplayer.Packets;
+using SRMultiplayer.Patches;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -520,7 +521,10 @@ namespace SRMultiplayer.Networking
             {
                 if (model.HasAttached())
                 {
-                    model.attached.transform.GetComponent<DroneGadget>().drone.animator.SetAnimation((DroneAnimator.Id)packet.Anim);
+                    var drone = model.attached.transform.GetComponent<DroneGadget>().drone;
+                    // calm-coop: the owner plays its own animations; applying a remote one would clear its pending callbacks.
+                    if (DroneAuthority.ShouldApplyRemoteAnimation(drone))
+                        drone.animator.SetAnimation((DroneAnimator.Id)packet.Anim);
                 }
             }
         }
