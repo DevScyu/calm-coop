@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using SRMultiplayer.Networking;
 using SRMultiplayer.Packets;
 using System;
@@ -132,49 +132,32 @@ namespace SRMultiplayer.Patches
         }
     }
 
+    /// <summary>
+    /// Announce upgrades that PlayerState.Update unlocks (timed upgrade locks).
+    /// calm-coop: replaces upstream's transpiler, which swapped an instance List.Add(upgrade) call for a
+    /// static one-argument method and so left the list on the evaluation stack (invalid IL that only
+    /// worked if the JIT tolerated it). Update only ever appends to availUpgrades, so compare counts.
+    /// </summary>
     [HarmonyPatch(typeof(PlayerState))]
     [HarmonyPatch("Update")]
     class PlayerState_Update
     {
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        static void Prefix(PlayerState __instance, out int __state)
         {
-            var codes = new List<CodeInstruction>(instructions);
-
-            int foundAt = -1;
-            for (int i = 0; i < codes.Count; i++)
-            {
-                if (codes[i].opcode == OpCodes.Brtrue_S)
-                {
-                    for (int j = 0; j < 10; j++)
-                    {
-                        if (codes[i + j].opcode == OpCodes.Callvirt && codes[i + j].operand?.ToString() == "Void Add(Upgrade)")
-                        {
-                            foundAt = i + j;
-                            break;
-                        }
-                    }
-                }
-                if (foundAt >= 0) break;
-            }
-
-            if (foundAt >= 0)
-            {
-                codes[foundAt] = new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(PlayerState_Update), "Transpiler_Execute"));
-            }
-
-            return codes.AsEnumerable();
+            __state = __instance.model != null ? __instance.model.availUpgrades.Count : 0;
         }
 
-        static void Transpiler_Execute(PlayerState.Upgrade upgrade)
+        static void Postfix(PlayerState __instance, int __state)
         {
-            SRSingleton<SceneContext>.Instance.PlayerState.model.availUpgrades.Add(upgrade);
-
-            if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
-
-            new PacketPlayerUpgradeUnlock()
+            if (!Globals.IsMultiplayer || Globals.HandlePacket || __instance.model == null) return;
+            var avail = __instance.model.availUpgrades;
+            for (int i = __state; i < avail.Count; i++)
             {
-                Upgrade = (byte)upgrade
-            }.Send();
+                new PacketPlayerUpgradeUnlock()
+                {
+                    Upgrade = (byte)avail[i]
+                }.Send();
+            }
         }
     }
 }

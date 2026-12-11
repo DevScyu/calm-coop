@@ -60,6 +60,7 @@ namespace SRMultiplayer
             m_GameObject.AddComponent<MultiplayerUI>();
             m_GameObject.AddComponent<ChatUI>();
             m_GameObject.AddComponent<SRMPConsole>();
+            m_GameObject.AddComponent<UpgradeResync>();
             m_GameObject.AddComponent<AutoTest>();
 
             //mark all mod objects and do not destroy

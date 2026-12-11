@@ -171,6 +171,37 @@ namespace SRMultiplayer
                         Out($"fed {n} {a[2]} to {slimeId} {Debugging.EatTrace.Who(slime.gameObject)} at {slime.transform.position}");
                         break;
                     }
+                case "upgrade": // upgrade NAME [silent]  -> buy a personal upgrade; "silent" simulates a lost packet
+                    {
+                        var up = (PlayerState.Upgrade)Enum.Parse(typeof(PlayerState.Upgrade), a[1].ToUpper());
+                        bool silent = a.Length > 2 && a[2] == "silent";
+                        bool was = Globals.HandlePacket;
+                        if (silent) Globals.HandlePacket = true;
+                        try { scene.PlayerState.AddUpgrade(up, true); } finally { Globals.HandlePacket = was; }
+                        Out($"added upgrade {up}{(silent ? " (not announced)" : "")}");
+                        break;
+                    }
+                case "upgrades":
+                    {
+                        var m = scene.PlayerState.model;
+                        Out("upgrades owned=[" + string.Join(",", m.upgrades.Select(u => u.ToString()).OrderBy(x => x)) + "] avail=[" + string.Join(",", m.availUpgrades.Select(u => u.ToString()).OrderBy(x => x)) + "]");
+                        break;
+                    }
+                case "plots":
+                    Out("plots " + string.Join(" | ", scene.GameModel.AllLandPlots().Select(kv =>
+                        kv.Key + ":" + kv.Value.typeId + "[" + string.Join(",", kv.Value.upgrades.Select(u => u.ToString()).OrderBy(x => x)) + "]")));
+                    break;
+                case "plotupgrade": // plotupgrade PLOT_ID UPGRADE [silent]
+                    {
+                        var model = scene.GameModel.AllLandPlots()[a[1]];
+                        var up = (LandPlot.Upgrade)Enum.Parse(typeof(LandPlot.Upgrade), a[2].ToUpper());
+                        bool silent = a.Length > 3 && a[3] == "silent";
+                        bool was = Globals.HandlePacket;
+                        if (silent) Globals.HandlePacket = true;
+                        try { model.gameObj.GetComponentInChildren<LandPlot>(true).AddUpgrade(up); } finally { Globals.HandlePacket = was; }
+                        Out($"added plot upgrade {up} to {a[1]}{(silent ? " (not announced)" : "")}");
+                        break;
+                    }
                 case "stats":
                     Debugging.EatTrace.Log("STATS");
                     break;
