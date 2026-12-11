@@ -1,4 +1,4 @@
-﻿using Lidgren.Network;
+using Lidgren.Network;
 using SRMultiplayer.Packets;
 using System.Collections;
 using System.Collections.Generic;
@@ -47,6 +47,8 @@ namespace SRMultiplayer.Networking
         void FixedUpdate()
         {
             if (!IsLocal || !HasLoaded || !m_Animator.enabled)
+                return;
+            if (parameters == null || animationHash == null) // SetupAnimator waits a frame before filling these
                 return;
 
             CheckSendRate();
