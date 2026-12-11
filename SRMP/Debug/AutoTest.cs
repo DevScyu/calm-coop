@@ -1,0 +1,192 @@
+using SRMultiplayer.Networking;
+using System;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace SRMultiplayer
+{
+    /// <summary>
+    /// Test automation for running two game instances on one PC. Only active when launched with
+    /// these command-line options (normal players never see it):
+    ///   -srmp-user NAME           use this username for this run (not saved)
+    ///   -srmp-host PORT           at the main menu, load -srmp-save (or Continue), then host on PORT
+    ///   -srmp-save GAMENAME       which save to load when hosting
+    ///   -srmp-join IP:PORT        at the main menu, join this server
+    ///   -srmp-cmdfile PATH        poll PATH for test commands (one per line; the file is consumed)
+    /// Results are written to the log with the prefix [AUTOTEST].
+    /// </summary>
+    public class AutoTest : MonoBehaviour
+    {
+        private string m_HostPort, m_Save, m_Join, m_CmdFile;
+        private bool m_Acted;
+        private float m_MenuSince = -1, m_GameSince = -1, m_NextPoll;
+
+        public static bool Active { get; private set; }
+
+        private static string Arg(string[] args, string name)
+        {
+            int i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        }
+
+        private void Awake()
+        {
+            var args = Environment.GetCommandLineArgs();
+            m_HostPort = Arg(args, "-srmp-host");
+            m_Save = Arg(args, "-srmp-save");
+            m_Join = Arg(args, "-srmp-join");
+            m_CmdFile = Arg(args, "-srmp-cmdfile");
+            var user = Arg(args, "-srmp-user");
+            Active = m_HostPort != null || m_Join != null || m_CmdFile != null || user != null;
+            if (user != null) Globals.Username = user;
+            if (!Active) { enabled = false; return; }
+            SceneManager.activeSceneChanged += (from, to) =>
+            {
+                Out($"scene {from.buildIndex} -> {to.buildIndex} ({to.name})");
+                m_MenuSince = to.buildIndex == 2 ? Time.realtimeSinceStartup : -1;
+                m_GameSince = to.buildIndex == 3 ? Time.realtimeSinceStartup : -1;
+            };
+            var cur = SceneManager.GetActiveScene();
+            if (cur.buildIndex == 2) m_MenuSince = Time.realtimeSinceStartup;
+            Out($"current scene {cur.buildIndex} ({cur.name})");
+            Out($"active host={m_HostPort} save={m_Save} join={m_Join} cmdfile={m_CmdFile} user={user}");
+        }
+
+        private static void Out(string msg) => SRMP.Log(msg, "AUTOTEST");
+
+        private void Update()
+        {
+            float now = Time.realtimeSinceStartup;
+
+            // Main menu: start the scripted host or join after the menu has settled.
+            if (!m_Acted && m_MenuSince > 0 && now - m_MenuSince > 4f)
+            {
+                m_Acted = m_HostPort != null || m_Join != null;
+                try
+                {
+                    if (m_HostPort != null) LoadForHost();
+                    else if (m_Join != null)
+                    {
+                        var parts = m_Join.Split(':');
+                        Out("joining " + m_Join);
+                        SRSingleton<NetworkClient>.Instance.Connect(parts[0], int.Parse(parts[1]), Globals.Username);
+                    }
+                }
+                catch (Exception e) { Out("menu action failed: " + e); }
+            }
+
+            // In game as host: start the server once the world has loaded.
+            if (m_HostPort != null && m_GameSince > 0 && now - m_GameSince > 3f && !Globals.IsServer && !Globals.IsClient)
+            {
+                m_GameSince = -1;
+                Out("hosting on " + m_HostPort);
+                NetworkServer.Instance.StartServer(int.Parse(m_HostPort));
+            }
+
+            if (m_CmdFile != null && now >= m_NextPoll)
+            {
+                m_NextPoll = now + 0.5f;
+                PollCommands();
+            }
+        }
+
+        private void LoadForHost()
+        {
+            var dir = SRSingleton<GameContext>.Instance.AutoSaveDirector;
+            GameData.Summary pick = null;
+            if (m_Save != null && dir.AvailableGamesByGameName().TryGetValue(m_Save, out var list))
+                pick = list.FirstOrDefault();
+            if (pick == null) pick = dir.GetSaveToContinue();
+            if (pick == null) { Out("no save to load"); return; }
+            Out($"loading save {pick.name}/{pick.saveName}");
+            dir.BeginLoad(pick.name, pick.saveName, () => Out("load failed"));
+        }
+
+        private void PollCommands()
+        {
+            try
+            {
+                if (!File.Exists(m_CmdFile)) return;
+                var lines = File.ReadAllLines(m_CmdFile);
+                File.Delete(m_CmdFile);
+                foreach (var line in lines.Where(l => !string.IsNullOrWhiteSpace(l)))
+                {
+                    Out("> " + line);
+                    try { Run(line.Trim().Split(' ')); }
+                    catch (Exception e) { Out("command failed: " + e.Message); }
+                }
+            }
+            catch (IOException) { /* file still being written; retry next poll */ }
+        }
+
+        private static Vector3 V(string[] a, int i) =>
+            new Vector3(float.Parse(a[i]), float.Parse(a[i + 1]), float.Parse(a[i + 2]));
+
+        private static Identifiable.Id Id(string s) => (Identifiable.Id)Enum.Parse(typeof(Identifiable.Id), s.ToUpper());
+
+        private void Run(string[] a)
+        {
+            var scene = SRSingleton<SceneContext>.Instance;
+            switch (a[0].ToLower())
+            {
+                case "pos":
+                    {
+                        var p = scene.Player.transform.position;
+                        Out($"pos {p.x:0.0} {p.y:0.0} {p.z:0.0} region={scene.GameModel.player.currRegionSetId} localId={Globals.LocalID} server={Globals.IsServer} client={Globals.IsClient}");
+                        break;
+                    }
+                case "tp": // tp x y z
+                    scene.Player.transform.position = V(a, 1);
+                    break;
+                case "look": // look yaw
+                    scene.Player.transform.rotation = Quaternion.Euler(0, float.Parse(a[1]), 0);
+                    break;
+                case "spawn": // spawn ID count [x y z]  (default: 4m in front of the player, 3m up)
+                    {
+                        var prefab = SRSingleton<GameContext>.Instance.LookupDirector.GetPrefab(Id(a[1]));
+                        int n = int.Parse(a[2]);
+                        var t = scene.Player.transform;
+                        var at = a.Length >= 6 ? V(a, 3) : t.position + t.forward * 4f + Vector3.up * 3f;
+                        for (int i = 0; i < n; i++)
+                            SRBehaviour.InstantiateActor(prefab, scene.GameModel.player.currRegionSetId,
+                                at + new Vector3((i % 3) * 0.6f, i * 0.4f, (i / 3) * 0.6f), Quaternion.identity, false);
+                        Out($"spawned {n} {a[1]} at {at}");
+                        break;
+                    }
+                case "count": // count [radius]  -> counts every identifiable type near the player, with owners
+                    {
+                        float r = a.Length > 1 ? float.Parse(a[1]) : 40f;
+                        var p = scene.Player.transform.position;
+                        var groups = UnityEngine.Object.FindObjectsOfType<Identifiable>()
+                            .Where(x => x.id != Identifiable.Id.PLAYER && (x.transform.position - p).magnitude <= r)
+                            .GroupBy(x => x.id)
+                            .Select(g => g.Key + "=" + g.Count() + "(" + string.Join(",", g.Select(x =>
+                            {
+                                var na = x.GetComponent<NetworkActor>();
+                                return na == null ? "-" : na.IsLocal ? "L" : "R" + na.Owner;
+                            }).GroupBy(o => o).Select(o => o.Key + o.Count())) + ")");
+                        Out("count r=" + r + ": " + string.Join(" ", groups));
+                        break;
+                    }
+                case "currency":
+                    Out("currency " + scene.PlayerState.GetCurrency());
+                    break;
+                case "console": // pass through to the SRMP console (cheat money 100, sleep 2, ...)
+                    GetComponent<SRMPConsole>().RunCommand(string.Join(" ", a.Skip(1)));
+                    break;
+                case "save":
+                    SRSingleton<GameContext>.Instance.AutoSaveDirector.SaveAllNow();
+                    Out("saved");
+                    break;
+                case "quit":
+                    Application.Quit();
+                    break;
+                default:
+                    Out("unknown command " + a[0]);
+                    break;
+            }
+        }
+    }
+}

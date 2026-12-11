@@ -155,6 +155,8 @@ namespace SRMultiplayer
         // Text has been entered into the console
         // Run it as a console command
         //
+        internal void RunCommand(string line) => OnInputText(line);
+
         void OnInputText(string obj)
         {
             var args = obj.Split(' ');
