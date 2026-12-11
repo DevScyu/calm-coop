@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using MonomiPark.SlimeRancher.DataModel;
 using MonomiPark.SlimeRancher.Persist;
 using SRMultiplayer;
@@ -15,9 +15,19 @@ namespace SRMultiplayer.Patches
     [HarmonyPatch("SaveGame")]
     class AutoSaveDirector_SaveGame
     {
-        static bool Prefix()
+        /// <summary>
+        /// The display name of the throwaway world a guest loads while joining (NetworkClient). It only mirrors
+        /// the host's world, so it must never be written: a stray save (the game also saves on quit, which can
+        /// run after the mod has already disconnected) would become the guest's newest save and hijack Continue.
+        /// </summary>
+        internal const string GuestWorldName = "SRMultiplayerGame";
+
+        internal static bool IsGuestWorld(AutoSaveDirector director) => director?.SavedGame?.GetDisplayName() == GuestWorldName;
+
+        static bool Prefix(AutoSaveDirector __instance)
         {
-            if(Globals.IsServer)
+            var guestWorld = IsGuestWorld(__instance);
+            if(Globals.IsServer && !guestWorld)
             {
                 foreach(var player in Globals.Players.Values)
                 {
@@ -73,7 +83,7 @@ namespace SRMultiplayer.Patches
                     Debug.Log($"Couldn't save playerdata for {Globals.CurrentGameName}: {ex.Message}");
                 }
             }
-            return !Globals.IsClient;
+            return !Globals.IsClient && !guestWorld;
         }
     }
 }

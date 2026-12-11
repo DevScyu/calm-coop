@@ -175,7 +175,7 @@ namespace SRMultiplayer.Networking
                                 var gameMode = (PlayerState.GameMode)hail.ReadByte();
                                 Globals.CurrentGameName = hail.ReadString();
 
-                                SRSingleton<GameContext>.Instance.AutoSaveDirector.LoadNewGame("SRMultiplayerGame", Identifiable.Id.GOLD_SLIME, gameMode, () =>
+                                SRSingleton<GameContext>.Instance.AutoSaveDirector.LoadNewGame(Patches.AutoSaveDirector_SaveGame.GuestWorldName, Identifiable.Id.GOLD_SLIME, gameMode, () =>
                                 {
                                     Disconnect("Error loading save");
 
