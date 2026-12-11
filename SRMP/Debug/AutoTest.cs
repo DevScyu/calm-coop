@@ -284,6 +284,14 @@ namespace SRMultiplayer
                         Out($"drone {g.droneModel.siteId} owner={(nd != null && nd.Region != null ? (nd.IsLocal ? "me" : "other") : "?")} behaviour={(b == null ? "none" : b.GetType().Name)} {st} battery={d.station.battery.percentage:0.00} ammo={(d.ammo.IsEmpty() ? "empty" : d.ammo.GetSlotName(0) + "x" + d.ammo.GetSlotCount(0))} pos={d.transform.position} {DroneDiag(d)}");
                     }
                     break;
+                case "discover": // what the menu's "Games in the same Network: Refresh" button does
+                    SRSingleton<NetworkClient>.Instance.SendDiscoverMessage();
+                    Out("sent LAN discovery");
+                    break;
+                case "lan":
+                    Out("lan " + SRSingleton<NetworkClient>.Instance.LocalGames.Count + " found: " +
+                        string.Join(" | ", SRSingleton<NetworkClient>.Instance.LocalGames.Select(g => $"{g.Name} @ {g.IP}:{g.Port}")));
+                    break;
                 case "landmarks": // gordo positions, for teleporting to other zones in tests
                     Out("landmarks " + string.Join(" | ", Resources.FindObjectsOfTypeAll<GordoEat>().Where(g => g.gameObject.scene.IsValid())
                         .Select(g => g.name + "@" + g.transform.position + " " + g.GetComponentInParent<MonomiPark.SlimeRancher.Regions.Region>()?.setId)));
