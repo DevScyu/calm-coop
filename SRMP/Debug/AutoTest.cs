@@ -29,6 +29,14 @@ namespace SRMultiplayer
         /// Test builds only (compiled with DEBUG): simulate a real internet link with -srmp-lag MS
         /// (one-way, plus up to half again at random) and -srmp-loss FRACTION.
         /// </summary>
+        static string DroneDiag(Drone d)
+        {
+            var rb = d.movement.rigidbody;
+            var rm = d.GetComponent<MonomiPark.SlimeRancher.Regions.RegionMember>();
+            Patches.DroneSubbehaviourPlexer_RegistryFixedUpdate.Ticks.TryGetValue(d.plexer.GetInstanceID(), out var ticks);
+            return $"plexerOn={d.plexer.enabled} active={d.gameObject.activeInHierarchy} kin={rb.isKinematic} sleep={rb.IsSleeping()} vel={rb.velocity.magnitude:0.0} hib={(rm == null ? "?" : rm.hibernating.ToString())} noclip={d.noClip.enabled} ticks={ticks}";
+        }
+
         public static void ApplyLag(Lidgren.Network.NetPeerConfiguration config)
         {
 #if DEBUG
@@ -261,6 +269,11 @@ namespace SRMultiplayer
                         Out("programmed drone on " + a[1]);
                         break;
                     }
+                case "dronewater": // refill every drone station battery (a drone with an empty battery just rests)
+                    foreach (var g in UnityEngine.Object.FindObjectsOfType<DroneGadget>())
+                        g.drone.station.battery.AddLiquid(Identifiable.Id.WATER_LIQUID, 1f);
+                    Out("refilled drone batteries");
+                    break;
                 case "drones":
                     foreach (var g in UnityEngine.Object.FindObjectsOfType<DroneGadget>())
                     {
@@ -268,7 +281,7 @@ namespace SRMultiplayer
                         var b = d.plexer.currBehaviour;
                         string st = b is DroneProgram dp ? dp.state.ToString() : b is DroneSubbehaviourDumpAmmo da ? da.state.ToString() : "";
                         var nd = d.GetComponent<NetworkDrone>();
-                        Out($"drone {g.droneModel.siteId} owner={(nd != null && nd.Region != null ? (nd.IsLocal ? "me" : "other") : "?")} behaviour={(b == null ? "none" : b.GetType().Name)} {st} ammo={(d.ammo.IsEmpty() ? "empty" : d.ammo.GetSlotName(0) + "x" + d.ammo.GetSlotCount(0))} pos={d.transform.position}");
+                        Out($"drone {g.droneModel.siteId} owner={(nd != null && nd.Region != null ? (nd.IsLocal ? "me" : "other") : "?")} behaviour={(b == null ? "none" : b.GetType().Name)} {st} battery={d.station.battery.percentage:0.00} ammo={(d.ammo.IsEmpty() ? "empty" : d.ammo.GetSlotName(0) + "x" + d.ammo.GetSlotCount(0))} pos={d.transform.position} {DroneDiag(d)}");
                     }
                     break;
                 case "landmarks": // gordo positions, for teleporting to other zones in tests

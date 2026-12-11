@@ -36,7 +36,17 @@ namespace SRMultiplayer.Patches
     [HarmonyPatch(typeof(DroneSubbehaviourPlexer), "RegistryFixedUpdate")]
     static class DroneSubbehaviourPlexer_RegistryFixedUpdate
     {
-        static bool Prefix(DroneSubbehaviourPlexer __instance) => DroneAuthority.IsOwnedHere(__instance);
+        /// <summary>Test diagnostics: how many owner-side ticks each drone has run.</summary>
+        internal static readonly System.Collections.Generic.Dictionary<int, int> Ticks = new System.Collections.Generic.Dictionary<int, int>();
+
+        static bool Prefix(DroneSubbehaviourPlexer __instance)
+        {
+            if (!DroneAuthority.IsOwnedHere(__instance)) return false;
+            var id = __instance.GetInstanceID();
+            Ticks.TryGetValue(id, out var n);
+            Ticks[id] = n + 1;
+            return true;
+        }
     }
 
     [HarmonyPatch(typeof(Drone), "OnRegionsChanged")]
@@ -57,6 +67,9 @@ namespace SRMultiplayer.Patches
         private string m_State;
         private float m_Since;
         private readonly List<float> m_Recoveries = new List<float>();
+        public const float NoProgressSeconds = 30f;
+        private Vector3 m_PathCheckPos;
+        private float m_PathCheckSince;
 
         private void Awake() => m_Drone = GetComponent<Drone>();
 
@@ -75,11 +88,39 @@ namespace SRMultiplayer.Patches
             return null;
         }
 
+        /// <summary>
+        /// A pathing drone is moved by physics forces, so it must not be kinematic. Vanilla guarantees this
+        /// (every Deselected clears it), but a drone that was docked while the other player simulated it can
+        /// come back to its owner still kinematic and then hangs in mid-air forever. Also re-think a drone that
+        /// has not moved for a long time while pathing.
+        /// </summary>
+        private void CheckPathing(DroneSubbehaviour behaviour)
+        {
+            var p = behaviour as DroneProgram;
+            var pathing = p != null && p.state.ToString() == "PATHING";
+            if (!pathing) { m_PathCheckSince = Time.time; m_PathCheckPos = transform.position; return; }
+
+            var rb = m_Drone.movement.rigidbody;
+            if (rb.isKinematic)
+            {
+                rb.isKinematic = false;
+                m_Drone.upright.enabled = true;
+                SRMP.Log($"Drone {m_Drone.droneModel?.siteId} was locked in place while flying ({behaviour.GetType().Name}): unlocked it");
+            }
+
+            if ((transform.position - m_PathCheckPos).sqrMagnitude > 1f) { m_PathCheckSince = Time.time; m_PathCheckPos = transform.position; return; }
+            if (Time.time - m_PathCheckSince < NoProgressSeconds) return;
+            SRMP.Log($"Drone {m_Drone.droneModel?.siteId} has not moved for {NoProgressSeconds}s while flying ({behaviour.GetType().Name}): re-thinking");
+            m_PathCheckSince = Time.time;
+            m_Drone.plexer.ForceRethink();
+        }
+
         private void FixedUpdate()
         {
             if (!Globals.IsMultiplayer || m_Drone == null || m_Drone.plexer == null || !DroneAuthority.IsOwnedHere(m_Drone)) { m_State = null; return; }
 
             var behaviour = m_Drone.plexer.currBehaviour;
+            CheckPathing(behaviour);
             var state = behaviour != null ? WaitState(behaviour) : null;
             if (state == null || !ReferenceEquals(behaviour, m_Behaviour) || state != m_State)
             {
