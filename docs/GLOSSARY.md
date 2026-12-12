@@ -34,4 +34,6 @@
 
 **Client-only mod**: a mod that only changes one player's own view or controls, such as a UI mod. It doesn't need to match between host and guest.
 
-**Owner** (of an actor): the player whose game simulates that slime, item or drone and sends its state to everyone else.
+**Owner** (of an actor): the player whose game simulates that slime, item or drone and sends its state to everyone else. Only the owner's game runs the actor's behaviour; everyone else sees the result. An actor with no owner is simulated by the host.
+
+**Replayed effect**: a slime action that reaches beyond the slime, such as an explosion, a whirlwind or a tentacle grab. The owner's game signals it, every other game runs it again, and each game applies it only to its own player and the actors it owns.
