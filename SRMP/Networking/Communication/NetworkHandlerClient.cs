@@ -1953,7 +1953,14 @@ namespace SRMultiplayer.Networking
 
         private static void OnPlayerVacpack(PacketPlayerVacpack packet)
         {
-            VacpackSlot.Restore(SRSingleton<SceneContext>.Instance.PlayerState, JsonConvert.DeserializeObject<List<VacpackSlot>>(packet.Slots));
+            try
+            {
+                VacpackSlot.Restore(SRSingleton<SceneContext>.Instance.PlayerState, JsonConvert.DeserializeObject<List<VacpackSlot>>(packet.Slots));
+            }
+            catch (JsonException e)
+            {
+                SRMP.Log($"Ignoring an unreadable vacpack from the host: {e.Message}");
+            }
         }
 
         private static void OnPlayerPosition(PacketPlayerPosition packet)
@@ -2005,6 +2012,7 @@ namespace SRMultiplayer.Networking
                 {
                     Globals.ClientLoaded = true;
                     SRMP.Log("Received all data, multiplayer fully loaded!", "CLIENT");
+                    VacpackSlot.ImportOldPlayerFile(SRSingleton<SceneContext>.Instance.PlayerState, Globals.HostSaveName);
                 }
                 else
                 {
