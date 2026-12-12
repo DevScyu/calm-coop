@@ -2,6 +2,7 @@ using DG.Tweening;
 using Lidgren.Network;
 using MonomiPark.SlimeRancher.DataModel;
 using MonomiPark.SlimeRancher.Regions;
+using Newtonsoft.Json;
 using SRMultiplayer.Packets;
 using SRMultiplayer.Patches;
 using System;
@@ -35,6 +36,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.PlayerUpgrade: OnPlayerUpgrade(new PacketPlayerUpgrade(im)); break;
                 case PacketType.PlayerUpgradeUnlock: OnPlayerUpgradeUnlock(new PacketPlayerUpgradeUnlock(im)); break;
                 case PacketType.PlayerChat: OnPlayerChat(new PacketPlayerChat(im)); break;
+                case PacketType.PlayerVacpack: OnPlayerVacpack(new PacketPlayerVacpack(im)); break;
 
                 // Region
                 case PacketType.RegionOwner: OnRegionOwner(new PacketRegionOwner(im)); break;
@@ -1949,6 +1951,11 @@ namespace SRMultiplayer.Networking
             }
         }
 
+        private static void OnPlayerVacpack(PacketPlayerVacpack packet)
+        {
+            VacpackSlot.Restore(SRSingleton<SceneContext>.Instance.PlayerState, JsonConvert.DeserializeObject<List<VacpackSlot>>(packet.Slots));
+        }
+
         private static void OnPlayerPosition(PacketPlayerPosition packet)
         {
             if (Globals.Players.TryGetValue(packet.ID, out NetworkPlayer player))
@@ -1967,53 +1974,6 @@ namespace SRMultiplayer.Networking
                             SRSingleton<SceneContext>.Instance.player.transform.eulerAngles = new Vector3(0, packet.Rotation, 0);
                             SRSingleton<SceneContext>.Instance.PlayerState.model.SetCurrRegionSet((RegionRegistry.RegionSetId)packet.RegionSet);
 
-
-                            //only reload inventory if this is a load up packet and NOT a tp packet
-                            if (!Globals.IsServer)
-                            {
-                                try
-                                {
-                                    using (FileStream file = new FileStream(Path.Combine(SRMP.ModDataPath, Globals.CurrentGameName + ".player"), FileMode.Open))
-                                    {
-                                        using (BinaryReader reader = new BinaryReader(file))
-                                        {
-                                            Debug.Log($"Loading {Path.Combine(SRMP.ModDataPath, Globals.CurrentGameName + ".player")}");
-                                            var ammoCount = reader.ReadInt32();
-                                            for (int i = 0; i < ammoCount; i++)
-                                            {
-                                                var state = (PlayerState.AmmoMode)reader.ReadByte();
-                                                SRSingleton<SceneContext>.Instance.PlayerState.model.ammoDict[state].usableSlots = reader.ReadInt32();
-                                                var slotCount = reader.ReadInt32();
-                                                SRSingleton<SceneContext>.Instance.PlayerState.model.ammoDict[state].slots = new Ammo.Slot[slotCount];
-                                                for (int j = 0; j < slotCount; j++)
-                                                {
-                                                    if (reader.ReadBoolean())
-                                                    {
-                                                        SRSingleton<SceneContext>.Instance.PlayerState.model.ammoDict[state].slots[j] = new Ammo.Slot((Identifiable.Id)reader.ReadUInt16(), reader.ReadInt32());
-                                                        if (reader.ReadBoolean())
-                                                        {
-                                                            SRSingleton<SceneContext>.Instance.PlayerState.model.ammoDict[state].slots[j].emotions = new SlimeEmotionData();
-                                                            var emotionCount = reader.ReadInt32();
-                                                            for (int k = 0; k < emotionCount; k++)
-                                                            {
-                                                                SRSingleton<SceneContext>.Instance.PlayerState.model.ammoDict[state].slots[j].emotions.Add((SlimeEmotions.Emotion)reader.ReadUInt16(), reader.ReadSingle());
-                                                            }
-                                                        }
-                                                    }
-                                                    else
-                                                    {
-                                                        SRSingleton<SceneContext>.Instance.PlayerState.model.ammoDict[state].slots[j] = null;
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                catch (Exception ex)
-                                {
-                                    Debug.Log($"No savefile for {Globals.CurrentGameName}: {ex.Message}");
-                                }
-                            }
                         }
                         else
                         {

@@ -16,5 +16,6 @@ namespace SRMultiplayer.Networking
         public float Rotation;
         public float WeaponY;
         public byte RegionSet;
+        public List<VacpackSlot> Vacpack;
     }
 }

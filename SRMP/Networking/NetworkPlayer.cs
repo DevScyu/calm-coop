@@ -26,6 +26,7 @@ namespace SRMultiplayer.Networking
         public List<DLCPackage.Id> DLCs { get; set; }
 
         public bool HasLoaded;
+        internal List<VacpackSlot> Vacpack;
         public RegionRegistry.RegionSetId CurrentRegionSet
         {
             get
@@ -84,6 +85,8 @@ namespace SRMultiplayer.Networking
         private bool m_JetpackAudioActive;
         private Transform m_LeftHandTarget;
         private WeaponVacuum m_WeaponVacuum;
+        private float m_VacpackTimer;
+        private string m_SentVacpack;
 
         public GameObject PlayerObj;
         public GameObject VacFX;
@@ -127,6 +130,7 @@ namespace SRMultiplayer.Networking
                     m_Animator.SetFloat("MoveX", SRInput.Actions.horizontal);
                     m_Animator.SetFloat("MoveY", SRInput.Actions.vertical);
                 }
+                if (Globals.IsClient && Globals.ClientLoaded) SendVacpackIfChanged();
             }
             else
             {
@@ -315,6 +319,19 @@ namespace SRMultiplayer.Networking
             PlayerObj.SetActive(true);
         }
 
+        // ponytail: polled once a second, so a change in the guest's last second before a crash can be lost
+        private void SendVacpackIfChanged()
+        {
+            m_VacpackTimer -= Time.deltaTime;
+            if (m_VacpackTimer > 0) return;
+            m_VacpackTimer = 1;
+
+            var slots = JsonConvert.SerializeObject(VacpackSlot.Capture(SRSingleton<SceneContext>.Instance.PlayerState));
+            if (slots == m_SentVacpack) return;
+            m_SentVacpack = slots;
+            new PacketPlayerVacpack() { Slots = slots }.Send();
+        }
+
         internal void Save()
         {
             var path = Path.Combine(SRMP.ModDataPath, SRSingleton<GameContext>.Instance.AutoSaveDirector.SavedGame.GetName(), UUID.ToString() + ".json");
@@ -326,7 +343,8 @@ namespace SRMultiplayer.Networking
                 PositionX = transform.position.x,
                 PositionY = transform.position.y,
                 PositionZ = transform.position.z,
-                Rotation = transform.eulerAngles.y
+                Rotation = transform.eulerAngles.y,
+                Vacpack = Vacpack
             }));
         }
 
@@ -340,6 +358,11 @@ namespace SRMultiplayer.Networking
                 transform.eulerAngles = new Vector3(0, playerSave.Rotation, 0);
                 UpdateWeaponRotation(playerSave.WeaponY);
                 CurrentRegionSet = (RegionRegistry.RegionSetId)playerSave.RegionSet;
+                Vacpack = playerSave.Vacpack;
+                if (Vacpack != null)
+                {
+                    new PacketPlayerVacpack() { Slots = JsonConvert.SerializeObject(Vacpack) }.Send(this);
+                }
 
                 new PacketPlayerPosition()
                 {

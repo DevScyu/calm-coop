@@ -2,6 +2,7 @@ using DG.Tweening;
 using Lidgren.Network;
 using MonomiPark.SlimeRancher.DataModel;
 using MonomiPark.SlimeRancher.Regions;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SRMultiplayer.Packets;
 using SRMultiplayer.Patches;
@@ -34,6 +35,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.PlayerUpgradeUnlock: OnPlayerUpgradeUnlock(new PacketPlayerUpgradeUnlock(im), player); break;
                 case PacketType.PlayerFX: OnPlayerFX(new PacketPlayerFX(im), player); break;
                 case PacketType.PlayerChat: OnPlayerChat(new PacketPlayerChat(im), player); break;
+                case PacketType.PlayerVacpack: OnPlayerVacpack(new PacketPlayerVacpack(im), player); break;
                 //Actors
                 case PacketType.ActorSpawn: OnActorSpawn(new PacketActorSpawn(im), player); break;
                 case PacketType.ActorDestroy: OnActorDestroy(new PacketActorDestroy(im), player); break;
@@ -1662,6 +1664,18 @@ namespace SRMultiplayer.Networking
 
                 //make the incoming message an out going message
                 packet.SendToAllExcept(player, NetDeliveryMethod.Unreliable);
+            }
+        }
+
+        private static void OnPlayerVacpack(PacketPlayerVacpack packet, NetworkPlayer player)
+        {
+            try
+            {
+                player.Vacpack = JsonConvert.DeserializeObject<List<VacpackSlot>>(packet.Slots);
+            }
+            catch (JsonException e)
+            {
+                SRMP.Log($"Ignoring an unreadable vacpack from {player}: {e.Message}");
             }
         }
 
