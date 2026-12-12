@@ -35,6 +35,8 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
 
     private string username;
     private float lastCodeUse;
+    private bool visible; // the native Multiplayer screen replaces this panel; F4 shows it for debugging
+    private float hostAt = -1;
     private ConnectError error;
     private ConnectHelp help;
     private string errorMessage;
@@ -70,6 +72,11 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
         windowRect = new Rect(Screen.width - width - 20, 20, width, 500);
 
         Globals.Username = PlayerPrefs.GetString("SRMP_Username", "");
+        if (string.IsNullOrWhiteSpace(Globals.Username))
+        {
+            Globals.Username = NativeMultiplayerMenu.DefaultUsername();
+            PlayerPrefs.SetString("SRMP_Username", Globals.Username);
+        }
         ipaddress = PlayerPrefs.GetString("SRMP_IP", "");
 
         menuOpen = PlayerPrefs.GetInt("SRMP_Menu", 2); ; //start panel open by default
@@ -93,11 +100,12 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
         }
 
 
-        //this sets presskey senarios
+        ShowPendingError();
+        HostPickedSave();
+
         if (Input.GetKeyDown(KeyCode.F4))
         {
-            //use the f4 key to swap between collapsed and minimized
-            menuOpen = menuOpen == 2 ? 0 : 2;
+            visible = !visible;
         }
         if (Input.GetKeyDown(KeyCode.F3))
         {
@@ -110,6 +118,7 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
     /// </summary>
     private void OnGUI()
     {
+        if (!visible) return;
         //verify on a window that the menu can be drawn on
         if ((!Levels.isMainMenu() && !Globals.IsMultiplayer && Globals.PauseState != PauseState.Pause)) return;
         if (Globals.IsMultiplayer && Globals.PauseState != PauseState.Pause) return;
@@ -416,7 +425,7 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
         {
             if (GUILayout.Button(game.Name))
             {
-                SRSingleton<NetworkClient>.Instance.Connect(game.IP, game.Port, Globals.Username);
+                SRSingleton<NetworkClient>.Instance.JoinLocal(game);
             }
         }
     }
@@ -449,7 +458,7 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
         showPublicAddress = false;
         if (!NetworkServer.Instance.StartServer())
         {
-            ConnectResponse(ConnectError.Message, $"Couldn't start hosting. Ports {NetworkServer.BasePort} to {NetworkServer.BasePort + NetworkServer.PortCount - 1} are all in use.");
+            NativeMultiplayerMenu.ShowError($"Couldn't start hosting. Ports {NetworkServer.BasePort} to {NetworkServer.BasePort + NetworkServer.PortCount - 1} are all in use.");
         }
         SaveSettings();
     }
@@ -599,6 +608,36 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
         PlayerPrefs.SetString("SRMP_Username", Globals.Username);
         PlayerPrefs.SetString("SRMP_IP", ipaddress);
     }
+    /// <summary>
+    /// Shows a connection error in the game's own dialog once a menu is on screen, so one raised
+    /// just before the guest is sent back to the main menu isn't lost in the scene change.
+    /// </summary>
+    private void ShowPendingError()
+    {
+        if (error == ConnectError.None) return;
+        if (MultiplayerScreen.Current == null && FindObjectOfType<MainMenuUI>() == null) return;
+        string text;
+        switch (error)
+        {
+            case ConnectError.InvalidServerCode: text = "There's no game with that server code."; break;
+            case ConnectError.ServerCodeTimeout: text = "Joining with the server code timed out. Try again, or join with the host's IP address."; break;
+            case ConnectError.Kicked: text = "The host removed you from the game."; break;
+            default: text = errorMessage; break;
+        }
+        error = ConnectError.None;
+        NativeMultiplayerMenu.ShowError(text);
+    }
+
+    /// <summary>Hosts the save picked on the main menu's Host page, shortly after it has loaded.</summary>
+    private void HostPickedSave()
+    {
+        if (!NativeMultiplayerMenu.HostWhenLoaded || !Globals.GameLoaded) { hostAt = -1; return; }
+        if (hostAt < 0) hostAt = Time.realtimeSinceStartup + 2f;
+        if (Time.realtimeSinceStartup < hostAt) return;
+        NativeMultiplayerMenu.HostWhenLoaded = false;
+        if (!Globals.IsMultiplayer) Host();
+    }
+
     /// <summary>
     /// Handles connection resonces display when connection is lost from the server
     /// </summary>

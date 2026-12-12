@@ -23,33 +23,4 @@ namespace SRMultiplayer.Patches
             NetworkServer.Instance.Disconnect();
         }
     }
-
-    [HarmonyPatch(typeof(PauseMenu))]
-    [HarmonyPatch("PauseGame")]
-    class PauseMenu_PauseGame
-    {
-        static void Prefix(PauseMenu __instance)
-        {
-            var hostMenu = __instance.GetComponentInChildren<NetworkHostUI>(true);
-            if (hostMenu != null)
-            {
-                hostMenu.gameObject.SetActive(true);
-                hostMenu.SetOnlineStatus(Globals.IsServer);
-            }
-        }
-    }
-
-    [HarmonyPatch(typeof(PauseMenu))]
-    [HarmonyPatch("UnPauseGame")]
-    class PauseMenu_UnPauseGame
-    {
-        static void Prefix(PauseMenu __instance)
-        {
-            var hostMenu = __instance.GetComponentInChildren<NetworkHostUI>(true);
-            if (hostMenu != null)
-            {
-                hostMenu.gameObject.SetActive(false);
-            }
-        }
-    }
 }

@@ -57,13 +57,25 @@ namespace SRMultiplayer.Networking
         private float m_ProbeUntil;
         public string LookingForGameAt => m_ProbeAddress != null ? m_ProbeHost : null;
 
+        // What the player picked to join, remembered as a recent host once the connection succeeds.
+        private string m_JoinName, m_JoinAddress;
+
+        public void JoinLocal(LocalGame game)
+        {
+            m_JoinName = game.Name;
+            m_JoinAddress = game.IP;
+            Connect(game.IP, game.Port, Globals.Username);
+        }
+
         /// <summary>
         /// Joins "ip:port" directly. For an address without a port, asks each hosting port
         /// on that address whether a game is running and joins the first that answers.
         /// </summary>
-        public void Join(string address)
+        public void Join(string address, string name = null)
         {
             address = address.Trim();
+            m_JoinName = name;
+            m_JoinAddress = address;
             int colon = address.LastIndexOf(':');
             if (colon > 0 && address.IndexOf(':') == colon && int.TryParse(address.Substring(colon + 1), out int port))
             {
@@ -173,6 +185,7 @@ namespace SRMultiplayer.Networking
                             if (m_ProbeAddress != null && m_ProbeAddress.Equals(im.SenderEndPoint.Address))
                             {
                                 m_ProbeAddress = null;
+                                m_JoinName = m_JoinName ?? game.Name;
                                 SRMP.Log($"Found {game.Name} at {game.IP}:{game.Port}");
                                 Connect(game.IP, game.Port, Globals.Username);
                                 break;
@@ -191,6 +204,8 @@ namespace SRMultiplayer.Networking
                             if (status == NetConnectionStatus.Connected)
                             {
                                 Status = ConnectionStatus.Connected;
+                                RecentHosts.Remember(m_JoinName, m_JoinAddress);
+                                m_JoinName = m_JoinAddress = null;
                                 NetIncomingMessage hail = im.SenderConnection.RemoteHailMessage;
                                 Globals.LocalID = hail.ReadByte();
 
