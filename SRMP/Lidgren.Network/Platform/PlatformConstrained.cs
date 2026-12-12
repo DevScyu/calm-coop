@@ -28,6 +28,10 @@ namespace Lidgren.Network
 		public static IPAddress GetMyAddress(out IPAddress mask)
 		{
             mask = null;
+            // The first DNS address can be a VPN or virtual adapter; the default route's address is the real LAN one.
+            var routed = GetLocalAddressToward("1.1.1.1");
+            if (routed != null)
+                return routed;
             var host = Dns.GetHostEntry(Dns.GetHostName());
             foreach (var ip in host.AddressList)
             {
@@ -51,6 +55,25 @@ namespace Lidgren.Network
 			}
 #endif
 			return null;
+		}
+
+		/// <summary>
+		/// Gets the local IPv4 address the OS would send from to reach the given host. Connecting a UDP socket sends no packets.
+		/// </summary>
+		public static IPAddress GetLocalAddressToward(string remoteHost)
+		{
+			try
+			{
+				using (var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp))
+				{
+					socket.Connect(remoteHost, 9);
+					return ((IPEndPoint)socket.LocalEndPoint).Address;
+				}
+			}
+			catch (SocketException)
+			{
+				return null;
+			}
 		}
 
 		public static byte[] GetMacAddressBytes()

@@ -10,8 +10,9 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
 {
     private Rect windowRect = new Rect(Screen.width - 300 - 20, 20, 300, 500);
     private Vector2 playersScroll = Vector2.zero;
-    private string ipaddress = "localhost";
-    private string port = "16500";
+    private string ipaddress = "";
+    private bool showPublicAddress;
+    private const string InternetPlayWiki = "https://github.com/DevScyu/calm-coop/wiki/Playing-over-the-internet";
     private string servercode = "";
 
     //use internal name with getter and setter to allow the menu panel to remember the users last choice
@@ -69,8 +70,7 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
         windowRect = new Rect(Screen.width - width - 20, 20, width, 500);
 
         Globals.Username = PlayerPrefs.GetString("SRMP_Username", "");
-        ipaddress = PlayerPrefs.GetString("SRMP_IP", "localhost");
-        port = PlayerPrefs.GetString("SRMP_Port", "16500");
+        ipaddress = PlayerPrefs.GetString("SRMP_IP", "");
 
         menuOpen = PlayerPrefs.GetInt("SRMP_Menu", 2); ; //start panel open by default
 
@@ -222,34 +222,16 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
             }
             else
             {
-                bool canHost = true;
-                //check if user can host the session
-                if (!int.TryParse(port, out int numport) || numport < 1000 || numport > 65000)
-                {
-                    canHost = false;
-                }
-
                 GUILayout.BeginHorizontal();
                 GUILayout.Label("Status: Disconnected", red);
 
                 GUILayout.FlexibleSpace();
-                if (canHost)
+                //only show host if not main menu
+                if (!Levels.isMainMenu() && GUILayout.Button("Host"))
                 {
-                    //only show host if not main menu
-                    if (!Levels.isMainMenu())
-                    {
-                        if (GUILayout.Button("Host"))
-                        {
-                            NetworkServer.Instance.StartServer(numport);
-                            SaveSettings();
-                        }
-                    }
+                    Host();
                 }
                 GUILayout.EndHorizontal();
-                if (!canHost)
-                {
-                    GUILayout.Label("Invalid Port Settings", red);
-                }
             }
 
         }
@@ -320,7 +302,10 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
         GUILayout.Label("You are the server");
         GUILayout.Space(20);
 
-        GUILayout.Label("Server Code: " + Globals.ServerCode);
+        GUILayout.Label("Hosting on port " + NetworkServer.Instance.Port);
+        PortMappingGUI();
+        GUILayout.Space(20);
+
         GUILayout.Label("Players");
         playersScroll = GUILayout.BeginScrollView(playersScroll, GUI.skin.box);
         foreach (var player in Globals.Players.Values)
@@ -399,28 +384,22 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
 
         GUILayout.Label("Join with IP Address:");
         GUILayout.BeginHorizontal();
-        GUILayout.Label("IP Address", GUILayout.Width(80));
+        GUILayout.Label("IP address", GUILayout.Width(80));
         ipaddress = GUILayout.TextField(ipaddress);
         GUILayout.EndHorizontal();
-        GUILayout.BeginHorizontal();
-        GUILayout.Label("Port", GUILayout.Width(80));
-        port = GUILayout.TextField(port);
-        GUILayout.EndHorizontal();
-        if (string.IsNullOrWhiteSpace(ipaddress))
+        string lookingAt = SRSingleton<NetworkClient>.Instance.LookingForGameAt;
+        if (lookingAt != null)
         {
-            GUILayout.Label("IPAddress invalid");
+            GUILayout.Label($"Looking for a game at {lookingAt}...");
         }
-        else if (!int.TryParse(port, out int numport) || numport < 1000 || numport > 65000)
+        else if (string.IsNullOrWhiteSpace(ipaddress))
         {
-            GUILayout.Label("Invalid port, should be between 1000 and 65000");
+            GUILayout.Label("Type the host's IP address.");
         }
-        else
+        else if (GUILayout.Button("Connect"))
         {
-            if (GUILayout.Button("Connect"))
-            {
-                SRSingleton<NetworkClient>.Instance.Connect(ipaddress, numport, Globals.Username);
-                SaveSettings();
-            }
+            SRSingleton<NetworkClient>.Instance.Join(ipaddress);
+            SaveSettings();
         }
 
         GUILayout.Space(20);
@@ -454,22 +433,57 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
             return;
         }
 
-        GUILayout.BeginHorizontal();
-        GUILayout.Label("Port", GUILayout.Width(80));
-        port = GUILayout.TextField(port);
-        GUILayout.EndHorizontal();
-
-        if (!int.TryParse(port, out int numport) || numport < 1000 || numport > 65000)
+        if (GUILayout.Button("Open a port on my router (UPnP): " + (NetworkServer.UPnPEnabled ? "On" : "Off")))
         {
-            GUILayout.Label("Invalid port");
+            NetworkServer.UPnPEnabled = !NetworkServer.UPnPEnabled;
         }
-        else
+
+        if (GUILayout.Button("Host"))
         {
-            if (GUILayout.Button("Host"))
-            {
-                NetworkServer.Instance.StartServer(numport);
-                SaveSettings();
-            }
+            Host();
+        }
+    }
+
+    private void Host()
+    {
+        showPublicAddress = false;
+        if (!NetworkServer.Instance.StartServer())
+        {
+            ConnectResponse(ConnectError.Message, $"Couldn't start hosting. Ports {NetworkServer.BasePort} to {NetworkServer.BasePort + NetworkServer.PortCount - 1} are all in use.");
+        }
+        SaveSettings();
+    }
+
+    private void PortMappingGUI()
+    {
+        switch (NetworkServer.Instance.PortMapping)
+        {
+            case NetworkServer.PortMappingStatus.Trying:
+                GUILayout.Label("Asking your router to open the port...");
+                return;
+            case NetworkServer.PortMappingStatus.Open:
+                GUILayout.Label("Friends can join over the internet.");
+                string address = NetworkServer.Instance.PublicAddress;
+                if (address == null) return;
+                if (showPublicAddress)
+                {
+                    GUILayout.Label("Public address: " + address);
+                }
+                if (GUILayout.Button(showPublicAddress ? "Hide" : "Show public address"))
+                {
+                    showPublicAddress = !showPublicAddress;
+                }
+                return;
+            case NetworkServer.PortMappingStatus.Off:
+                GUILayout.Label("Opening a port on your router is turned off. Only people on your home network can join.");
+                break;
+            default:
+                GUILayout.Label("Your router didn't open the port. Only people on your home network can join.");
+                break;
+        }
+        if (GUILayout.Button("Playing over the internet"))
+        {
+            Application.OpenURL(InternetPlayWiki);
         }
     }
     /// <summary>
@@ -584,7 +598,6 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
     {
         PlayerPrefs.SetString("SRMP_Username", Globals.Username);
         PlayerPrefs.SetString("SRMP_IP", ipaddress);
-        PlayerPrefs.GetString("SRMP_Port", port);
     }
     /// <summary>
     /// Handles connection resonces display when connection is lost from the server

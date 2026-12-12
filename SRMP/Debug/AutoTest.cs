@@ -11,9 +11,10 @@ namespace SRMultiplayer
     /// Test automation for running two game instances on one PC. Only active when launched with
     /// these command-line options (normal players never see it):
     ///   -srmp-user NAME           use this username for this run (not saved)
-    ///   -srmp-host PORT           at the main menu, load -srmp-save (or Continue), then host on PORT
+    ///   -srmp-host PORT|auto      at the main menu, load -srmp-save (or Continue), then host on PORT
+    ///                             (auto: the first free port from 16500, as the Host button does)
     ///   -srmp-save GAMENAME       which save to load when hosting
-    ///   -srmp-join IP:PORT        at the main menu, join this server
+    ///   -srmp-join IP[:PORT]      at the main menu, join this server (without a port, find it on 16500-16509)
     ///   -srmp-cmdfile PATH        poll PATH for test commands (one per line; the file is consumed)
     /// Results are written to the log with the prefix [AUTOTEST].
     /// </summary>
@@ -97,9 +98,8 @@ namespace SRMultiplayer
                     if (m_HostPort != null) LoadForHost();
                     else if (m_Join != null)
                     {
-                        var parts = m_Join.Split(':');
                         Out("joining " + m_Join);
-                        SRSingleton<NetworkClient>.Instance.Connect(parts[0], int.Parse(parts[1]), Globals.Username);
+                        SRSingleton<NetworkClient>.Instance.Join(m_Join);
                     }
                 }
                 catch (Exception e) { Out("menu action failed: " + e); }
@@ -109,8 +109,9 @@ namespace SRMultiplayer
             if (m_HostPort != null && m_GameSince > 0 && now - m_GameSince > 3f && !Globals.IsServer && !Globals.IsClient)
             {
                 m_GameSince = -1;
-                Out("hosting on " + m_HostPort);
-                NetworkServer.Instance.StartServer(int.Parse(m_HostPort));
+                int.TryParse(m_HostPort, out int port);
+                bool started = NetworkServer.Instance.StartServer(port);
+                Out(started ? "hosting on " + NetworkServer.Instance.Port : "hosting failed: no free port");
             }
 
             if (m_CmdFile != null && now >= m_NextPoll)
@@ -324,6 +325,13 @@ namespace SRMultiplayer
                 case "discover": // what the menu's "Games in the same Network: Refresh" button does
                     SRSingleton<NetworkClient>.Instance.SendDiscoverMessage();
                     Out("sent LAN discovery");
+                    break;
+                case "join": // join IP[:PORT], as the menu's Connect button does
+                    SRSingleton<NetworkClient>.Instance.Join(a[1]);
+                    Out("joining " + a[1]);
+                    break;
+                case "upnp":
+                    Out($"upnp {NetworkServer.Instance.PortMapping} port={NetworkServer.Instance.Port} public={NetworkServer.Instance.PublicAddress} enabled={NetworkServer.UPnPEnabled}");
                     break;
                 case "lan":
                     Out("lan " + SRSingleton<NetworkClient>.Instance.LocalGames.Count + " found: " +

@@ -48,7 +48,43 @@ namespace SRMultiplayer.Networking
         public void SendDiscoverMessage()
         {
             LocalGames.Clear();
-            m_Client.DiscoverLocalPeers(6996);
+            for (int port = NetworkServer.BasePort; port < NetworkServer.BasePort + NetworkServer.PortCount; port++)
+                m_Client.DiscoverLocalPeers(port);
+        }
+
+        private string m_ProbeHost;
+        private IPAddress m_ProbeAddress;
+        private float m_ProbeUntil;
+        public string LookingForGameAt => m_ProbeAddress != null ? m_ProbeHost : null;
+
+        /// <summary>
+        /// Joins "ip:port" directly. For an address without a port, asks each hosting port
+        /// on that address whether a game is running and joins the first that answers.
+        /// </summary>
+        public void Join(string address)
+        {
+            address = address.Trim();
+            int colon = address.LastIndexOf(':');
+            if (colon > 0 && address.IndexOf(':') == colon && int.TryParse(address.Substring(colon + 1), out int port))
+            {
+                Connect(address.Substring(0, colon), port, Globals.Username);
+                return;
+            }
+
+            IPAddress ip = null;
+            try { ip = NetUtility.Resolve(address); } catch (Exception) { }
+            if (ip == null)
+            {
+                MultiplayerUI.Instance.ConnectResponse(MultiplayerUI.ConnectError.Message, $"Couldn't find {address}. Check the address.");
+                return;
+            }
+            if (IPAddress.IPv6Loopback.Equals(ip)) ip = IPAddress.Loopback;
+
+            m_ProbeHost = address;
+            m_ProbeAddress = ip;
+            m_ProbeUntil = Time.realtimeSinceStartup + 5f;
+            for (int p = NetworkServer.BasePort; p < NetworkServer.BasePort + NetworkServer.PortCount; p++)
+                m_Client.DiscoverKnownPeer(new IPEndPoint(ip, p));
         }
 
         public void Connect(string ip, int port, string username)
@@ -134,6 +170,14 @@ namespace SRMultiplayer.Networking
                                 Port = im.ReadInt32(),
                                 IP = im.SenderEndPoint.Address.ToString()
                             };
+                            if (m_ProbeAddress != null && m_ProbeAddress.Equals(im.SenderEndPoint.Address))
+                            {
+                                m_ProbeAddress = null;
+                                SRMP.Log($"Found {game.Name} at {game.IP}:{game.Port}");
+                                Connect(game.IP, game.Port, Globals.Username);
+                                break;
+                            }
+                            if (LocalGames.Any(g => g.IP == game.IP && g.Port == game.Port)) break;
                             LocalGames.Add(game);
                             Console.WriteLine("Found server at " + im.SenderEndPoint + " name: " + game.Name);
                         }
@@ -224,6 +268,14 @@ namespace SRMultiplayer.Networking
                         break;
                 }
                 m_Client.Recycle(im);
+            }
+
+            // Checked after reading messages, so a long frame can't time out a reply that already arrived.
+            if (m_ProbeAddress != null && Time.realtimeSinceStartup > m_ProbeUntil)
+            {
+                m_ProbeAddress = null;
+                SRMP.Log("No game found at " + m_ProbeHost);
+                MultiplayerUI.Instance.ConnectResponse(MultiplayerUI.ConnectError.Message, $"No game found at {m_ProbeHost}. Check the address and make sure the host has started hosting.");
             }
         }
 

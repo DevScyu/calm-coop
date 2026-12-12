@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text.RegularExpressions;
+using System.Threading;
 using UnityEngine;
 
 namespace SRMultiplayer.Networking
@@ -14,9 +15,28 @@ namespace SRMultiplayer.Networking
     {
         public static NetworkServer Instance { get; private set; }
         public NetServer m_Server;
-        public NetServer m_DiscoverServer;
 
+        public const int BasePort = 16500;
+        public const int PortCount = 10;
         public int Port;
+
+        public enum PortMappingStatus
+        {
+            Off,
+            Trying,
+            Open,
+            Failed
+        }
+        public volatile PortMappingStatus PortMapping;
+        public volatile string PublicAddress;
+        private Thread m_MappingThread;
+        private readonly ManualResetEvent m_StopMapping = new ManualResetEvent(false);
+
+        public static bool UPnPEnabled
+        {
+            get { return PlayerPrefs.GetInt("SRMP_UPnP", 1) == 1; }
+            set { PlayerPrefs.SetInt("SRMP_UPnP", value ? 1 : 0); }
+        }
 
         public enum ServerStatus
         {
@@ -36,28 +56,30 @@ namespace SRMultiplayer.Networking
             Disconnect();
         }
 
-        public void StartServer(int port)
+        /// <summary>
+        /// Starts hosting on the given port, or on the first free port from BasePort when port is 0.
+        /// Returns false if no port could be bound.
+        /// </summary>
+        public bool StartServer(int port = 0)
         {
-            Port = port;
+            m_Server = Bind(port);
+            if (m_Server == null)
+            {
+                SRMP.Log(port > 0 ? $"Port {port} is in use" : $"Ports {BasePort}-{BasePort + PortCount - 1} are all in use");
+                return false;
+            }
+            Port = m_Server.Port;
             Status = ServerStatus.Running;
+            SRMP.Log("Hosting on port " + Port);
 
-            NetPeerConfiguration config = new NetPeerConfiguration("srmp");
-            config.Port = port;
-            config.MaximumConnections = 250;
-            config.EnableMessageType(NetIncomingMessageType.ConnectionApproval);
-            config.EnableMessageType(NetIncomingMessageType.NatIntroductionSuccess);
-
-            AutoTest.ApplyLag(config);
-            m_Server = new NetServer(config);
-            m_Server.Start();
-
-            NetPeerConfiguration discoverConfig = new NetPeerConfiguration("discover");
-            discoverConfig.EnableMessageType(NetIncomingMessageType.DiscoveryRequest);
-            discoverConfig.MaximumConnections = 0;
-            discoverConfig.Port = 6996;
-
-            m_DiscoverServer = new NetServer(discoverConfig);
-            m_DiscoverServer.Start();
+            PublicAddress = null;
+            PortMapping = m_Server.UPnP != null ? PortMappingStatus.Trying : PortMappingStatus.Off;
+            if (m_Server.UPnP != null)
+            {
+                m_StopMapping.Reset();
+                m_MappingThread = new Thread(() => MapPort(m_Server.UPnP, Port)) { IsBackground = true, Name = "SRMP port mapping" };
+                m_MappingThread.Start();
+            }
 
             Globals.DisableAchievements = true;
             Globals.PartyID = Guid.NewGuid();
@@ -111,38 +133,78 @@ namespace SRMultiplayer.Networking
                 SRSingleton<SceneContext>.Instance.TutorialDirector.tutModel.completedIds.Add(tut);
             }
 
-           NetworkMasterServer.Instance.CreateServer(port);
+           NetworkMasterServer.Instance.CreateServer(Port);
+            return true;
+        }
+
+        private static NetServer Bind(int port)
+        {
+            int first = port > 0 ? port : BasePort;
+            int last = port > 0 ? port : BasePort + PortCount - 1;
+            for (int p = first; p <= last; p++)
+            {
+                NetPeerConfiguration config = new NetPeerConfiguration("srmp");
+                config.Port = p;
+                config.MaximumConnections = 250;
+                config.EnableUPnP = UPnPEnabled;
+                config.EnableMessageType(NetIncomingMessageType.ConnectionApproval);
+                config.EnableMessageType(NetIncomingMessageType.NatIntroductionSuccess);
+                config.EnableMessageType(NetIncomingMessageType.DiscoveryRequest);
+                AutoTest.ApplyLag(config);
+
+                var server = new NetServer(config);
+                try
+                {
+                    server.Start();
+                    return server;
+                }
+                catch (System.Net.Sockets.SocketException)
+                {
+                    server.Socket?.Close();
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Keeps a 1-hour UPnP mapping alive, renewing it every 30 minutes, and deletes it when hosting stops.
+        /// </summary>
+        private void MapPort(NetUPnP upnp, int port)
+        {
+            // Lidgren gives the router 6 seconds to answer discovery.
+            for (int i = 0; i < 70 && upnp.Status == UPnPStatus.Discovering; i++)
+            {
+                if (m_StopMapping.WaitOne(100)) return;
+            }
+
+            do
+            {
+                bool open = upnp.ForwardPort(port, "Slime Rancher co-op", port, 3600);
+                if (open && PublicAddress == null)
+                    PublicAddress = upnp.GetExternalIP()?.ToString();
+                PortMapping = open ? PortMappingStatus.Open : PortMappingStatus.Failed;
+                SRMP.Log("UPnP port mapping " + (open ? "open, public address " + PublicAddress : "failed (" + upnp.Status + ")"));
+            }
+            while (!m_StopMapping.WaitOne(TimeSpan.FromMinutes(30)));
+
+            if (PortMapping == PortMappingStatus.Open)
+                SRMP.Log("UPnP port mapping deleted: " + upnp.DeleteForwardingRule(port));
         }
 
         public void Disconnect()
         {
             Status = ServerStatus.Stopped;
+            m_StopMapping.Set();
+            m_MappingThread?.Join(4000);
+            m_MappingThread = null;
+            PortMapping = PortMappingStatus.Off;
             m_Server?.Shutdown("goodbye");
-            m_DiscoverServer?.Shutdown("goodbye");
 
             SRSingleton<NetworkMasterServer>.Instance.DeleteServer();
         }
 
         private void Update()
         {
-            NetIncomingMessage dim;
-            while ((dim = m_DiscoverServer?.ReadMessage()) != null)
-            {
-                switch (dim.MessageType)
-                {
-                    case NetIncomingMessageType.DiscoveryRequest:
-                        {
-                            NetOutgoingMessage response = m_DiscoverServer.CreateMessage();
-                            response.Write("Game of " + Globals.Username);
-                            response.Write(Port);
-
-                            // Send the response to the sender of the request
-                            m_DiscoverServer.SendDiscoveryResponse(response, dim.SenderEndPoint);
-                        }
-                        break;
-                }
-            }
-
             NetIncomingMessage im;
             while ((im = m_Server?.ReadMessage()) != null)
             {
@@ -155,6 +217,14 @@ namespace SRMultiplayer.Networking
                         {
                             string text = im.ReadString();
                             //SRMP.Log(text);
+                        }
+                        break;
+                    case NetIncomingMessageType.DiscoveryRequest:
+                        {
+                            NetOutgoingMessage response = m_Server.CreateMessage();
+                            response.Write("Game of " + Globals.Username);
+                            response.Write(Port);
+                            m_Server.SendDiscoveryResponse(response, im.SenderEndPoint);
                         }
                         break;
                     case NetIncomingMessageType.NatIntroductionSuccess:

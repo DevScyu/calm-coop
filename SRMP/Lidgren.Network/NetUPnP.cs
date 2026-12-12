@@ -97,7 +97,9 @@ namespace Lidgren.Network
 			{
 #endif
 			XmlDocument desc = new XmlDocument();
-			using (var response = WebRequest.Create(resp).GetResponse())
+			var descRequest = WebRequest.Create(resp);
+			descRequest.Timeout = 3000;
+			using (var response = descRequest.GetResponse())
 				desc.Load(response.GetResponseStream());
 
 			XmlNamespaceManager nsMgr = new XmlNamespaceManager(desc.NameTable);
@@ -168,13 +170,13 @@ namespace Lidgren.Network
         /// <param name="externalPort">The external, WAN facing, port</param>
         /// <param name="description">A description for the port forwarding rule</param>
         /// <param name="internalPort">The port on the client machine to send traffic to</param>
-        public bool ForwardPort(int externalPort, string description, int internalPort = 0)
+        /// <param name="leaseSeconds">How long the router keeps the rule; 0 means until deleted</param>
+        public bool ForwardPort(int externalPort, string description, int internalPort = 0, int leaseSeconds = 0)
         {
             if (!CheckAvailability())
                 return false;
 
-            IPAddress mask;
-            var client = NetUtility.GetMyAddress(out mask);
+            var client = NetUtility.GetLocalAddressToward(new Uri(m_serviceUrl).Host);
             if (client == null)
                 return false;
 
@@ -192,7 +194,7 @@ namespace Lidgren.Network
                     "<NewInternalClient>" + client.ToString() + "</NewInternalClient>" +
                     "<NewEnabled>1</NewEnabled>" +
                     "<NewPortMappingDescription>" + description + "</NewPortMappingDescription>" +
-                    "<NewLeaseDuration>0</NewLeaseDuration>" +
+                    "<NewLeaseDuration>" + leaseSeconds + "</NewLeaseDuration>" +
                     "</u:AddPortMapping>",
                     "AddPortMapping");
 
@@ -267,6 +269,7 @@ namespace Lidgren.Network
 			"</s:Envelope>";
 			WebRequest r = HttpWebRequest.Create(url);
 			r.Method = "POST";
+			r.Timeout = 3000;
 			byte[] b = System.Text.Encoding.UTF8.GetBytes(req);
 			r.Headers.Add("SOAPACTION", "\"urn:schemas-upnp-org:service:" + m_serviceName + ":1#" + function + "\""); 
 			r.ContentType = "text/xml; charset=\"utf-8\"";
