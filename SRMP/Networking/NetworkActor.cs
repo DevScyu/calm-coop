@@ -195,7 +195,7 @@ namespace SRMultiplayer.Networking
 
             if (Owner != Globals.LocalID)
             {
-                if (SRSingleton<SceneContext>.Instance.Player != null)
+                if (SRSingleton<SceneContext>.Instance != null && SRSingleton<SceneContext>.Instance.Player != null) // the scene context is gone while the world unloads
                 {
                     var weapon = SRSingleton<SceneContext>.Instance.Player.GetComponentInChildren<WeaponVacuum>();
                     if (weapon != null && weapon.held != null && weapon.held.GetComponent<NetworkActor>() != null && weapon.held.GetComponent<NetworkActor>().ID == ID)

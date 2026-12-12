@@ -279,8 +279,8 @@ namespace SRMultiplayer.Networking
         }
 
         public void ReadParameters(Queue<animateData> im)
-        {   //make sure 
-            if (m_Animator == null) return;
+        {
+            if (m_Animator == null || parameters == null) return; // SetupAnimator waits a frame before filling parameters
 
             bool m_AnimatorEnabled = m_Animator.enabled;
 
