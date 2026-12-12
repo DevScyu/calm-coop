@@ -26,6 +26,10 @@
 
 **Steam join**: joining a host through Steam (a friend's game or an invite) instead of an IP address. It needs no ports opened and works only between Steam copies of the game.
 
+**Version**: the calm-coop release a player has installed, such as 0.2.0. Players read it in the Multiplayer screen, the release title and the zip name. Avoid "build number" for new releases.
+
+**Protocol number**: a whole number a guest sends when joining. The host lets them in only if it matches its own. It goes up with every release, so players on different releases can't join each other.
+
 **Required mod**: a mod that changes the shared world, so host and guest must both have it, at the same version, to play together.
 
 **Client-only mod**: a mod that only changes one player's own view or controls, such as a UI mod. It doesn't need to match between host and guest.
