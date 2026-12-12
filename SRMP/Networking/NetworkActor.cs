@@ -83,7 +83,7 @@ namespace SRMultiplayer.Networking
                         {
                             ID = ID,
                             Owner = Owner,
-                            SendTime = PlaybackBuffer.OwnerClock,
+                            SendTime = PlaybackBuffer.OwnerNow,
                             Position = transform.position,
                             Rotation = transform.rotation
                         }.Send(Lidgren.Network.NetDeliveryMethod.Unreliable);
@@ -121,7 +121,7 @@ namespace SRMultiplayer.Networking
 
         private void DrawFromBuffer()
         {
-            m_Playback.Draw(Time.unscaledDeltaTime, out var position, out var rotation);
+            m_Playback.Draw(Time.unscaledDeltaTime, out var position, out var rotation, out _);
             transform.position = position;
             transform.rotation = rotation;
 #if DEBUG
@@ -129,7 +129,6 @@ namespace SRMultiplayer.Networking
 #endif
         }
 
-        /// <summary>Starts playback over from this pose: the actor stays drawn where it is until the first sample on the owner's clock arrives.</summary>
         private void RestartPlayback(Vector3 position, Quaternion rotation)
         {
             m_Playback.Restart(position, rotation);
@@ -163,7 +162,11 @@ namespace SRMultiplayer.Networking
             {
                 return;
             }
-            m_Playback.Add(sendTime, position, rotation, transform.position);
+            if (m_Playback.Add(sendTime, position, rotation, 0, transform.position))
+            {
+                transform.position = position;
+                transform.rotation = rotation;
+            }
         }
 
         private void WakeFromHibernation()

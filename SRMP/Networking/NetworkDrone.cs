@@ -76,7 +76,7 @@ namespace SRMultiplayer.Networking
                         {
                             ID = Drone.droneModel.siteId,
                             Owner = Region.Owner,
-                            SendTime = PlaybackBuffer.OwnerClock,
+                            SendTime = PlaybackBuffer.OwnerNow,
                             Position = transform.position,
                             Rotation = transform.rotation
                         }.Send(Lidgren.Network.NetDeliveryMethod.Unreliable);
@@ -85,7 +85,7 @@ namespace SRMultiplayer.Networking
             }
             else
             {
-                m_Playback.Draw(Time.unscaledDeltaTime, out var position, out var rotation);
+                m_Playback.Draw(Time.unscaledDeltaTime, out var position, out var rotation, out _);
                 transform.position = position;
                 transform.rotation = rotation;
             }
@@ -106,7 +106,7 @@ namespace SRMultiplayer.Networking
             {
                 m_RegionMember.UpdateRegionMembership(true);
             }
-            m_Playback.Add(sendTime, position, rotation, transform.position);
+            m_Playback.Add(sendTime, position, rotation, 0, transform.position);
         }
     }
 }

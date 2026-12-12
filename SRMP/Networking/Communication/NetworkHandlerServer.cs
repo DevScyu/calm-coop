@@ -39,6 +39,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.PlayerFX: OnPlayerFX(new PacketPlayerFX(im), player); break;
                 case PacketType.PlayerChat: OnPlayerChat(new PacketPlayerChat(im), player); break;
                 case PacketType.PlayerVacpack: OnPlayerVacpack(new PacketPlayerVacpack(im), player); break;
+                case PacketType.PlayerTeleport: OnPlayerTeleport(new PacketPlayerTeleport(im), player); break;
                 //Actors
                 case PacketType.ActorSpawn: OnActorSpawn(new PacketActorSpawn(im), player); break;
                 case PacketType.ActorDestroy: OnActorDestroy(new PacketActorDestroy(im), player); break;
@@ -1653,29 +1654,33 @@ namespace SRMultiplayer.Networking
 
         private static void OnPlayerPosition(PacketPlayerPosition packet, NetworkPlayer netPlayer)
         {
-            //get player id from packet in case of a teleport
-            NetworkPlayer player = Globals.Players.Values.FirstOrDefault(p => p.ID.Equals(packet.ID));
-
-            if (player.HasLoaded)
+            if (netPlayer.HasLoaded)
             {
-                if (player.IsLocal) //if the server player is the one being moved, teleport them
-                {
-                    SRSingleton<SceneContext>.Instance.player.transform.position = packet.Position;
-                    SRSingleton<SceneContext>.Instance.player.transform.eulerAngles = new Vector3(0, packet.Rotation, 0);
-                    SRSingleton<SceneContext>.Instance.PlayerState.model.SetCurrRegionSet((RegionRegistry.RegionSetId)packet.RegionSet);
+                netPlayer.AddSample(packet.SendTime, packet.Position, packet.Rotation, packet.WeaponY);
+                netPlayer.CurrentRegionSet = (RegionRegistry.RegionSetId)packet.RegionSet;
+                packet.ID = netPlayer.ID;
+                packet.SendToAllExcept(netPlayer, NetDeliveryMethod.Unreliable);
+            }
+        }
 
-                    SRSingleton<Overlay>.Instance.PlayTeleport();
-                }
-                else //else process player movement
-                {
-                    player.PositionRotationUpdate(packet.Position, packet.Rotation, false);
-                    player.UpdateWeaponRotation(packet.WeaponY);
-                    player.CurrentRegionSet = (RegionRegistry.RegionSetId)packet.RegionSet;
-                    packet.ID = player.ID;
-                    packet.SendToAllExcept(netPlayer, NetDeliveryMethod.Unreliable);
-                }
+        // a guest asking for another player to be moved: the host moves itself, or passes the command on
+        private static void OnPlayerTeleport(PacketPlayerTeleport packet, NetworkPlayer netPlayer)
+        {
+            if (!Globals.Players.TryGetValue(packet.ID, out NetworkPlayer target) || !target.HasLoaded)
+            {
+                return;
+            }
+            if (target.IsLocal)
+            {
+                SRSingleton<SceneContext>.Instance.player.transform.position = packet.Position;
+                SRSingleton<SceneContext>.Instance.player.transform.eulerAngles = new Vector3(0, packet.Rotation, 0);
+                SRSingleton<SceneContext>.Instance.PlayerState.model.SetCurrRegionSet((RegionRegistry.RegionSetId)packet.RegionSet);
 
-                
+                SRSingleton<Overlay>.Instance.PlayTeleport();
+            }
+            else
+            {
+                packet.Send(target);
             }
         }
 

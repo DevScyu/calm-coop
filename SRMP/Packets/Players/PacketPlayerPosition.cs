@@ -15,7 +15,7 @@ namespace SRMultiplayer.Packets
         public float Rotation;
         public float WeaponY;
         public byte RegionSet;
-        public bool OnLoad = true;
+        public double SendTime; // the sender's clock in seconds
 
         public PacketPlayerPosition() { }
         public PacketPlayerPosition(NetIncomingMessage im) { Deserialize(im); }

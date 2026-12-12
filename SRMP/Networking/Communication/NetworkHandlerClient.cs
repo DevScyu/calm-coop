@@ -40,6 +40,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.PlayerUpgradeUnlock: OnPlayerUpgradeUnlock(new PacketPlayerUpgradeUnlock(im)); break;
                 case PacketType.PlayerChat: OnPlayerChat(new PacketPlayerChat(im)); break;
                 case PacketType.PlayerVacpack: OnPlayerVacpack(new PacketPlayerVacpack(im)); break;
+                case PacketType.PlayerTeleport: OnPlayerTeleport(new PacketPlayerTeleport(im)); break;
 
                 // Region
                 case PacketType.RegionOwner: OnRegionOwner(new PacketRegionOwner(im)); break;
@@ -1930,41 +1931,37 @@ namespace SRMultiplayer.Networking
 
         private static void OnPlayerPosition(PacketPlayerPosition packet)
         {
-            if (Globals.Players.TryGetValue(packet.ID, out NetworkPlayer player))
+            if (Globals.Players.TryGetValue(packet.ID, out NetworkPlayer player) && !player.IsLocal && player.HasLoaded && Globals.GameLoaded)
             {
-                if (player.HasLoaded && Globals.GameLoaded)
+                player.AddSample(packet.SendTime, packet.Position, packet.Rotation, packet.WeaponY);
+                player.CurrentRegionSet = (RegionRegistry.RegionSetId)packet.RegionSet;
+            }
+        }
+
+        private static void OnPlayerTeleport(PacketPlayerTeleport packet)
+        {
+            if (Globals.Players.TryGetValue(packet.ID, out NetworkPlayer player) && player.IsLocal && player.HasLoaded && Globals.GameLoaded)
+            {
+                if (packet.OnLoad)
                 {
-                    if (player.IsLocal)
-                    {
-                        if (packet.OnLoad)
-                        {
-                            
-                            var euler = SRSingleton<SceneContext>.Instance.player.GetComponentInChildren<WeaponVacuum>().transform.eulerAngles;
-                            euler.x = packet.WeaponY;
-                            SRSingleton<SceneContext>.Instance.player.GetComponentInChildren<WeaponVacuum>().transform.eulerAngles = euler;
-                            SRSingleton<SceneContext>.Instance.player.transform.position = packet.Position;
-                            SRSingleton<SceneContext>.Instance.player.transform.eulerAngles = new Vector3(0, packet.Rotation, 0);
-                            SRSingleton<SceneContext>.Instance.PlayerState.model.SetCurrRegionSet((RegionRegistry.RegionSetId)packet.RegionSet);
+                    var weapon = SRSingleton<SceneContext>.Instance.player.GetComponentInChildren<WeaponVacuum>().transform;
+                    var euler = weapon.eulerAngles;
+                    euler.x = packet.WeaponY;
+                    weapon.eulerAngles = euler;
+                    SRMP.Log("Player is being placed where the host's save left them", "CLIENT");
+                }
+                else
+                {
+                    SRMP.Log("Player is being teleported", "CLIENT");
+                }
 
-                        }
-                        else
-                        {
-                            SRMP.Log("Player is being teleported", "CLIENT");
+                SRSingleton<SceneContext>.Instance.player.transform.position = packet.Position;
+                SRSingleton<SceneContext>.Instance.player.transform.eulerAngles = new Vector3(0, packet.Rotation, 0);
+                SRSingleton<SceneContext>.Instance.PlayerState.model.SetCurrRegionSet((RegionRegistry.RegionSetId)packet.RegionSet);
 
-                            SRSingleton<SceneContext>.Instance.player.transform.position = packet.Position;
-                            SRSingleton<SceneContext>.Instance.player.transform.eulerAngles = new Vector3(0, packet.Rotation, 0);
-                            SRSingleton<SceneContext>.Instance.PlayerState.model.SetCurrRegionSet((RegionRegistry.RegionSetId)packet.RegionSet);
-                            
-                            SRSingleton<Overlay>.Instance.PlayTeleport();
-
-                        }
-                    }
-                    else
-                    {
-                        player.PositionRotationUpdate(packet.Position, packet.Rotation, false);
-                        player.UpdateWeaponRotation(packet.WeaponY);
-                        player.CurrentRegionSet = (RegionRegistry.RegionSetId)packet.RegionSet;
-                    }
+                if (!packet.OnLoad)
+                {
+                    SRSingleton<Overlay>.Instance.PlayTeleport();
                 }
             }
         }

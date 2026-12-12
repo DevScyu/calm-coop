@@ -45,6 +45,7 @@ Some of what's different from SRMP 1525:
 * A tarr slime's tentacle and a tangle slime's vine reach for the same chicken or food on both screens. Dervish tornados and whirlwinds show for both players. Crystal spikes land in the same places and hurt whoever touches them.
 * Slimes and other things the other player owns move at the speed they really moved, and a lag spike or late packet no longer makes them jump ahead.
 * Drones and water turrets the other player owns move at the speed they really moved, and when the player who owns an area walks away, the other player takes them over without a jump.
+* The other player's character moves at the speed it really moved, and a lag spike or late packet no longer makes it jump ahead.
 * Drones no longer stall or freeze.
 * Guests keep their vacpack: the host's save remembers it, so it's there when they rejoin.
 * The host's save is backed up when hosting starts and every 10 minutes.

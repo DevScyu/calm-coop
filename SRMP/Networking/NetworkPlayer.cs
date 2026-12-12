@@ -61,16 +61,10 @@ namespace SRMultiplayer.Networking
         private Transform m_Label;
         private float m_MovementUpdateTimer;
         private Vector3 m_ActualPosition; // where we render
-        private Vector3 m_LatestPosition; // last position reported by server
-        private float m_LatestPositionTime; // the time we want to arrive at the last position reported by server
-        private Vector3 m_PreviousPosition; // the previous point we're interpolating from
-        private float m_InterpolationPeriod = 0.1f;
-        private float m_PreviousRotation;
-        private float m_LatestRotation;
         private float m_ActualRotation;
         private float m_ActualWeaponY;
-        private float m_LatestWeaponY;
-        private float m_PreviousWeaponY;
+        private readonly PlaybackBuffer m_Playback = new PlaybackBuffer(); // other players' characters are drawn from this
+        private float m_NewestWeaponAngle; // the vacpack pitch in degrees, as last reported
         private Animator m_Animator;
         private GameObject m_Camera;
         private SECTR_PointSource m_VacAudio;
@@ -123,7 +117,8 @@ namespace SRMultiplayer.Networking
                             Position = SRSingleton<SceneContext>.Instance.Player.transform.position,
                             Rotation = SRSingleton<SceneContext>.Instance.Player.transform.eulerAngles.y,
                             RegionSet = (byte)SRSingleton<SceneContext>.Instance.PlayerState.model.currRegionSetId,
-                            WeaponY = m_WeaponVacuum.transform.eulerAngles.x
+                            WeaponY = m_WeaponVacuum.transform.eulerAngles.x,
+                            SendTime = PlaybackBuffer.OwnerNow
                         }.Send();
                     }
                     m_Animator.SetFloat("MoveX", SRInput.Actions.horizontal);
@@ -138,16 +133,13 @@ namespace SRMultiplayer.Networking
                     m_Label.rotation = Quaternion.LookRotation(m_Label.position - Camera.main.transform.position);
                 }
 
-                float t = 1.0f - ((m_LatestPositionTime - Time.time) / m_InterpolationPeriod);
-                m_ActualPosition = Vector3.Lerp(m_PreviousPosition, m_LatestPosition, t);
-                transform.position = m_ActualPosition;
-
-                m_ActualRotation = Mathf.LerpAngle(m_PreviousRotation, m_LatestRotation, t);
-                transform.eulerAngles = new Vector3(0, m_ActualRotation, 0);
+                m_Playback.Draw(Time.unscaledDeltaTime, out var position, out var rotation, out var weaponAngle);
+                transform.position = position;
+                transform.rotation = rotation;
 
                 if (m_Animator != null)
                 {
-                    m_ActualWeaponY = Mathf.LerpAngle(m_PreviousWeaponY, m_LatestWeaponY, t);
+                    m_ActualWeaponY = WeaponAnimatorValue(weaponAngle);
                     m_Animator.SetFloat("WeaponY", m_ActualWeaponY);
                 }
             }
@@ -169,44 +161,33 @@ namespace SRMultiplayer.Networking
             }
         }
 
-        public void UpdateWeaponRotation(float angle)
+        private static float WeaponAnimatorValue(float angle)
         {
             if (angle > 180)
                 angle -= 360;
 
-            var val = (1 - (Mathf.InverseLerp(-90, 90, angle) * 2)) + 0.1f;
-            m_LatestWeaponY = val;
-            m_PreviousWeaponY = m_ActualWeaponY;
+            return (1 - (Mathf.InverseLerp(-90, 90, angle) * 2)) + 0.1f;
         }
 
-        public void PositionRotationUpdate(Vector3 pos, float rot, bool immediate)
+        /// <summary>Adds a pose this player sent, stamped with its own clock.</summary>
+        public void AddSample(double sendTime, Vector3 position, float rotation, float weaponAngle)
         {
-            if(Vector3.Distance(pos, m_ActualPosition) > 10f) // Teleport detection
+            m_NewestWeaponAngle = weaponAngle;
+            if (m_Playback.Add(sendTime, position, Quaternion.Euler(0, rotation, 0), weaponAngle, transform.position))
             {
-                immediate = true;
+                transform.position = position;
+                transform.eulerAngles = new Vector3(0, rotation, 0);
             }
-            if (!immediate)
-            {
-                m_LatestPosition = pos;
-                m_LatestPositionTime = Time.time + m_InterpolationPeriod;
-                m_PreviousPosition = m_ActualPosition;
+        }
 
-                m_LatestRotation = rot;
-                m_PreviousRotation = m_ActualRotation;
-            }
-            else
-            {
-                m_LatestPosition = pos;
-                m_LatestPositionTime = Time.time + m_InterpolationPeriod;
-                m_PreviousPosition = pos;
-                m_ActualPosition = pos;
-                transform.position = m_ActualPosition;
-
-                m_PreviousRotation = rot;
-                m_LatestRotation = rot;
-                m_ActualRotation = rot;
-                transform.eulerAngles = new Vector3(0, rot, 0);
-            }
+        /// <summary>Puts the character at this pose at once and restarts playback from it.</summary>
+        public void PlaceAt(Vector3 position, float rotation, float weaponAngle)
+        {
+            transform.position = position;
+            transform.eulerAngles = new Vector3(0, rotation, 0);
+            m_NewestWeaponAngle = weaponAngle;
+            m_ActualWeaponY = WeaponAnimatorValue(weaponAngle);
+            m_Playback.Restart(position, transform.rotation, weaponAngle);
         }
 
         internal void Spawn()
@@ -334,7 +315,7 @@ namespace SRMultiplayer.Networking
             {
                 LastUsername = Username,
                 RegionSet = (byte)CurrentRegionSet,
-                WeaponY = m_LatestWeaponY,
+                WeaponY = WeaponAnimatorValue(m_NewestWeaponAngle),
                 PositionX = transform.position.x,
                 PositionY = transform.position.y,
                 PositionZ = transform.position.z,
@@ -349,9 +330,7 @@ namespace SRMultiplayer.Networking
             if (File.Exists(path))
             {
                 var playerSave = JsonConvert.DeserializeObject<NetworkPlayerSave>(File.ReadAllText(path));
-                transform.position = new Vector3(playerSave.PositionX, playerSave.PositionY, playerSave.PositionZ);
-                transform.eulerAngles = new Vector3(0, playerSave.Rotation, 0);
-                UpdateWeaponRotation(playerSave.WeaponY);
+                PlaceAt(new Vector3(playerSave.PositionX, playerSave.PositionY, playerSave.PositionZ), playerSave.Rotation, playerSave.WeaponY);
                 CurrentRegionSet = (RegionRegistry.RegionSetId)playerSave.RegionSet;
                 Vacpack = playerSave.Vacpack;
                 // Sent before PacketPlayerLoaded on the same ordered channel: the guest applies it before it starts reporting its own vacpack.
@@ -360,13 +339,14 @@ namespace SRMultiplayer.Networking
                     new PacketPlayerVacpack() { Slots = JsonConvert.SerializeObject(Vacpack) }.Send(this);
                 }
 
-                new PacketPlayerPosition()
+                new PacketPlayerTeleport()
                 {
                     ID = ID,
                     Position = transform.position,
                     Rotation = transform.eulerAngles.y,
-                    WeaponY = m_LatestWeaponY,
-                    RegionSet = (byte)CurrentRegionSet
+                    WeaponY = WeaponAnimatorValue(m_NewestWeaponAngle),
+                    RegionSet = (byte)CurrentRegionSet,
+                    OnLoad = true
                 }.Send(this);
             }
         }

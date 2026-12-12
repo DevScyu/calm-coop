@@ -96,7 +96,21 @@ namespace SRMultiplayer
         internal static void Out(string msg) => SRMP.Log(msg, "AUTOTEST");
 
 #if DEBUG
-        private void LateUpdate() => Debugging.ActorProbe.Tick();
+        private float m_SpinYaw, m_SpinAim, m_WalkSpeed, m_Yaw, m_AimPhase;
+
+        private void LateUpdate()
+        {
+            if (m_SpinYaw != 0 || m_SpinAim != 0 || m_WalkSpeed != 0)
+            {
+                var player = SRSingleton<SceneContext>.Instance.Player;
+                m_Yaw = Mathf.Repeat(m_Yaw + m_SpinYaw * Time.deltaTime, 360f);
+                m_AimPhase += m_SpinAim * Time.deltaTime * Mathf.Deg2Rad;
+                // the camera owns yaw and pitch, so set them there: aim swings 45 degrees either side of level, crossing 0 and 360 in the vacpack's own angle
+                player.GetComponent<vp_FPPlayerEventHandler>().Rotation.Set(new Vector2(45f * Mathf.Sin(m_AimPhase), m_Yaw));
+                player.transform.position += Quaternion.Euler(0, m_Yaw, 0) * Vector3.forward * m_WalkSpeed * Time.deltaTime;
+            }
+            Debugging.ActorProbe.Tick();
+        }
 #endif
 
         private void Update()
@@ -460,6 +474,22 @@ namespace SRMultiplayer
                     Out("hitch start");
                     System.Threading.Thread.Sleep((int)(float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture) * 1000));
                     Out("hitch end");
+                    break;
+                case "tpplayer": // tpplayer NAME x y z: send the teleport message the console's tp sends (the console isn't attached on the Mac)
+                    {
+                        var target = Globals.Players.Values.First(p => p.Username.Equals(a[1], StringComparison.OrdinalIgnoreCase));
+                        var teleport = new PacketPlayerTeleport() { ID = target.ID, Position = V(a, 2), Rotation = 90f, WeaponY = target.GetWeaponLocation(), RegionSet = (byte)scene.GameModel.player.currRegionSetId };
+                        if (Globals.IsServer && !target.IsLocal) teleport.Send(target);
+                        else teleport.Send();
+                        break;
+                    }
+                case "spin": // spin YAW_DEG_PER_S [AIM_DEG_PER_S [WALK_M_PER_S]]: turn, swing the vacpack aim up and down (the rate is its angular speed) and walk the way the player faces, every frame; spin 0 stops
+                    m_SpinYaw = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture);
+                    m_SpinAim = a.Length > 2 ? float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture) : 0f;
+                    m_WalkSpeed = a.Length > 3 ? float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture) : 0f;
+                    var walking = m_WalkSpeed != 0; // walking floats the player through the world, so terrain can't stop it or pull it down
+                    scene.Player.GetComponent<Rigidbody>().isKinematic = walking;
+                    foreach (var collider in scene.Player.GetComponentsInChildren<Collider>()) collider.enabled = !walking;
                     break;
                 case "actorprobe": // actorprobe [RADIUS|off]: once a second, speed and update bursts of other players' actors
                     Debugging.ActorProbe.Toggle(a);

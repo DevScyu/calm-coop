@@ -69,7 +69,7 @@ namespace SRMultiplayer.Networking
                             {
                                 ID = Site.id,
                                 Owner = Region.Owner,
-                                SendTime = PlaybackBuffer.OwnerClock,
+                                SendTime = PlaybackBuffer.OwnerNow,
                                 Turrets = data
                             }.Send(Lidgren.Network.NetDeliveryMethod.Unreliable);
                         }
@@ -79,7 +79,7 @@ namespace SRMultiplayer.Networking
                 {
                     for (int i = 0; i < m_Turrets.Length; i++)
                     {
-                        m_Playbacks[i].Draw(Time.unscaledDeltaTime, out _, out var rotation);
+                        m_Playbacks[i].Draw(Time.unscaledDeltaTime, out _, out var rotation, out _);
                         m_Turrets[i].toRotate.rotation = rotation;
                     }
                 }
@@ -127,7 +127,7 @@ namespace SRMultiplayer.Networking
             {
                 if (turret.Index < m_Turrets.Length)
                 {
-                    m_Playbacks[turret.Index].Add(sendTime, Vector3.zero, turret.Rotation, Vector3.zero);
+                    m_Playbacks[turret.Index].Add(sendTime, Vector3.zero, turret.Rotation, 0, Vector3.zero);
                 }
             }
         }

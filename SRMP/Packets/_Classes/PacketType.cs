@@ -115,5 +115,6 @@
         RaceTrigger,
         PlayerChat,
         PlayerVacpack,
+        PlayerTeleport,
     }
 }

@@ -16,6 +16,7 @@ namespace SRMultiplayer.Debugging
     /// after a newer one (by Lidgren's own sequence number). A second line gives the highest drawn speed of any drone and
     /// the highest turn rate of any gadget turret on this game (so a jump when the region owner changes shows too),
     /// and how fast the busiest turret site's packets came in while it turned. A drone that moves more than 0.5 m in one frame is logged as a jump.
+    /// For the other players' characters it also logs the highest flat drawn speed and the fastest turn and vacpack aim change in one frame (per second of real time).
     /// </summary>
     public static class ActorProbe
     {
@@ -33,10 +34,18 @@ namespace SRMultiplayer.Debugging
         private static readonly Dictionary<string, float> m_LastTurretPacket = new Dictionary<string, float>();
         private static float m_MaxDroneSpeed, m_MaxTurretTurn;
         private static string m_FastestDroneOwner = "-";
+        private static readonly Dictionary<NetworkPlayer, PlayerDrawn> m_Players = new Dictionary<NetworkPlayer, PlayerDrawn>();
+        private static float m_MaxPlayerSpeed, m_MaxYawRate, m_MaxAimRate;
         private static float m_MaxSpeed;
         private static NetworkActor m_Fastest;
         private static int m_MaxUpdates, m_MaxUpdatesId, m_Packets, m_OutOfOrder;
         private static long m_TotalPackets, m_TotalOutOfOrder;
+
+        private struct PlayerDrawn
+        {
+            public Vector3 Position;
+            public float Yaw, Aim;
+        }
 
         public static void Toggle(string[] a)
         {
@@ -92,7 +101,7 @@ namespace SRMultiplayer.Debugging
             float now = Time.realtimeSinceStartup;
             if (now >= m_NextLog)
             {
-                if (m_NextLog > 0 && m_Drawn.Count > 0) Log();
+                if (m_NextLog > 0 && (m_Drawn.Count > 0 || m_Players.Count > 0)) Log();
                 if (m_NextLog > 0 && (m_DrawnDrones.Count > 0 || m_DrawnTurrets.Count > 0)) LogDronesAndTurrets();
                 m_NextLog = now + 1f;
                 Track();
@@ -113,6 +122,16 @@ namespace SRMultiplayer.Debugging
                 var rot = kv.Key.rotation;
                 m_MaxTurretTurn = Mathf.Max(m_MaxTurretTurn, Quaternion.Angle(rot, kv.Value) / Time.unscaledDeltaTime);
                 m_DrawnTurrets[kv.Key] = rot;
+            }
+            foreach (var kv in m_Players.ToList())
+            {
+                if (kv.Key == null) continue;
+                var drawn = new PlayerDrawn { Position = kv.Key.transform.position, Yaw = kv.Key.transform.eulerAngles.y, Aim = kv.Key.GetWeaponLocation() };
+                var moved = drawn.Position - kv.Value.Position;
+                m_MaxPlayerSpeed = Mathf.Max(m_MaxPlayerSpeed, new Vector2(moved.x, moved.z).magnitude / Time.unscaledDeltaTime);
+                m_MaxYawRate = Mathf.Max(m_MaxYawRate, Mathf.Abs(Mathf.DeltaAngle(kv.Value.Yaw, drawn.Yaw)) / Time.unscaledDeltaTime);
+                m_MaxAimRate = Mathf.Max(m_MaxAimRate, Mathf.Abs(drawn.Aim - kv.Value.Aim) / Time.unscaledDeltaTime);
+                m_Players[kv.Key] = drawn;
             }
             foreach (var kv in m_Drawn.ToList())
             {
@@ -139,13 +158,18 @@ namespace SRMultiplayer.Debugging
             var turrets = Object.FindObjectsOfType<NetworkGadgetSite>().Where(s => s.Turrets != null).SelectMany(s => s.Turrets).Select(t => t.toRotate).ToList();
             foreach (var gone in m_DrawnTurrets.Keys.Except(turrets).ToList()) m_DrawnTurrets.Remove(gone);
             foreach (var added in turrets.Except(m_DrawnTurrets.Keys)) m_DrawnTurrets[added] = added.rotation;
+            var others = Globals.Players.Values.Where(p => !p.IsLocal && p.PlayerObj != null).ToList();
+            foreach (var gone in m_Players.Keys.Except(others).ToList()) m_Players.Remove(gone);
+            foreach (var added in others.Except(m_Players.Keys)) m_Players[added] = new PlayerDrawn { Position = added.transform.position, Yaw = added.transform.eulerAngles.y, Aim = added.GetWeaponLocation() };
         }
 
         private static void Log()
         {
             AutoTest.Out($"actorprobe actors={m_Drawn.Count} maxSpeed={m_MaxSpeed:0.00}m/s ({(m_Fastest == null ? "-" : m_Fastest.name + " #" + m_Fastest.ID)}) " +
                 $"maxUpdatesInFrame={m_MaxUpdates} (#{m_MaxUpdatesId}) actorsWithBursts={m_ActorsWithBursts.Count} " +
-                $"packets={m_Packets} outOfOrder={m_OutOfOrder} totalOutOfOrder={m_TotalOutOfOrder}/{m_TotalPackets}");
+                $"packets={m_Packets} outOfOrder={m_OutOfOrder} totalOutOfOrder={m_TotalOutOfOrder}/{m_TotalPackets} " +
+                $"players={m_Players.Count}{OtherPlayer()} playerMaxSpeed={m_MaxPlayerSpeed:0.00}m/s (flat) maxYawRate={m_MaxYawRate:0}deg/s maxAimRate={m_MaxAimRate:0.00}/s");
+            m_MaxPlayerSpeed = m_MaxYawRate = m_MaxAimRate = 0;
             m_MaxSpeed = 0;
             m_Fastest = null;
             m_MaxUpdates = m_Packets = m_OutOfOrder = 0;
@@ -161,6 +185,14 @@ namespace SRMultiplayer.Debugging
             m_TurretPackets.Clear();
             m_FirstTurretPacket.Clear();
             m_LastTurretPacket.Clear();
+        }
+
+        private static string OtherPlayer()
+        {
+            var other = m_Players.Keys.FirstOrDefault(x => x != null);
+            if (other == null) return "";
+            var at = other.transform.position;
+            return $" ({other.Username} at {at.x:0.0} {at.y:0.0} {at.z:0.0} yaw {other.transform.eulerAngles.y:0})";
         }
 
         public static void NetStats()

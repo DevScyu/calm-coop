@@ -291,7 +291,7 @@ namespace SRMultiplayer
                         string destination = args.Length == 2 ? args[1] : args[0];
 
                         //mark target transform location
-                        PacketPlayerPosition packet = null;
+                        PacketPlayerTeleport packet = null;
                         string destSummary = "";
 
                         //first check distination
@@ -300,7 +300,7 @@ namespace SRMultiplayer
                             case "home":
 
                                 var home = SRSingleton<SceneContext>.Instance.GetWakeUpDestination();
-                                packet = new PacketPlayerPosition()
+                                packet = new PacketPlayerTeleport()
                                 {
                                     Position = home.transform.position,
                                     Rotation = home.transform.eulerAngles.y,
@@ -317,7 +317,7 @@ namespace SRMultiplayer
                                     ConsoleLog("Destination not found");
                                     return;
                                 }
-                                packet = new PacketPlayerPosition()
+                                packet = new PacketPlayerTeleport()
                                 {
                                     Position = play.transform.position,
                                     Rotation = play.transform.eulerAngles.y,
@@ -330,9 +330,6 @@ namespace SRMultiplayer
 
                         if (packet != null)
                         {
-                            //set as not load destination
-                            packet.OnLoad = false;
-
                             NetworkPlayer targetPlayer = null;
                             if (target.Length > 0)
                             {
@@ -356,7 +353,8 @@ namespace SRMultiplayer
                                 //if a target is located and is not the local player send the teleport command
                                 packet.ID = targetPlayer.ID;
                                 packet.WeaponY = targetPlayer.GetWeaponLocation();
-                                packet.Send();
+                                if (Globals.IsServer) packet.Send(targetPlayer);
+                                else packet.Send();
                                 return;
                             }
                             else
