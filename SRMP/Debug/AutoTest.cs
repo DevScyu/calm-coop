@@ -369,6 +369,9 @@ namespace SRMultiplayer
                     SRSingleton<GameContext>.Instance.AutoSaveDirector.SaveAllNow();
                     Out("saved");
                     break;
+                case "pause": // open the pause menu, as pressing Esc does
+                    SRSingleton<PauseMenu>.Instance.PauseGame();
+                    break;
                 case "menu": // leave to the main menu like PauseMenu.Quit does (without the save step)
                     SRSingleton<SceneContext>.Instance.OnSessionEnded();
                     SceneManager.LoadScene("MainMenu");
