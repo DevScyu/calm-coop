@@ -78,6 +78,7 @@ calm-coop is a fork that carries SRMP on from version 1525. The first releases f
 * Gordos eat food that nobody owns.
 * The host's save is backed up when hosting starts and every 10 minutes, to `SRMP\Backups\<save name>\`. The last 30 copies are kept.
 * The guest's throwaway copy of the host's world is never saved, so the guest's Continue button still opens their own game.
+* There's no port to type. The host uses UDP 16500, or the next free port up to 16509, and asks the router to open it through UPnP. Guests join with an IP address alone.
 
 The build number is **15251**. SRMP lets players connect only when their build numbers match, so unpatched 1525 players can't join a calm-coop game by mistake.
 
@@ -124,17 +125,17 @@ To uninstall, delete the `Mods` folder. Then, in Steam, open **Properties > Inst
 **Host** (it's your world):
 
 1. Load your save as usual.
-2. Press Esc. In the SRMP window, leave the port at `16500` and click **Host**. Allow Slime Rancher through the Windows firewall if asked.
+2. Press Esc. In the SRMP window, click **Host**. Allow Slime Rancher through the Windows firewall if asked.
 
 **Guest:**
 
 1. Stay on the main menu and open the SRMP window.
 2. Under **Games in the same Network**, click **Refresh**, then click the host's game.
-3. If nothing shows up, enter the host's IP address and port `16500`, then click **Connect**.
+3. If nothing shows up, enter the host's IP address and click **Connect**. No port is needed.
 
 Progress is saved only on the host's computer.
 
-Playing over the internet needs a direct connection: forward UDP port 16500 on the host's router, or use a virtual LAN such as Tailscale, ZeroTier or Hamachi. Server codes don't work. They relied on Saty's server-code service, which is offline. The wiki page [Playing over the internet](https://github.com/DevScyu/calm-coop/wiki/Playing-over-the-internet) explains port forwarding and virtual LANs.
+When the host's router allows UPnP, the mod opens a port on it, and friends outside the home network join with the host's public address (the host panel shows it). Otherwise, forward UDP ports 16500 to 16509 to the host, or use a virtual LAN such as Tailscale. Server codes don't work: they relied on Saty's server-code service, which is offline. The wiki page [Playing over the internet](https://github.com/DevScyu/calm-coop/wiki/Playing-over-the-internet) explains each option.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -152,7 +153,7 @@ The project is SDK-style and targets .NET Framework 4.7.2, so it builds with the
    ```sh
    dotnet build SRMP/SRMP.csproj -c Release -p:GameDir="D:\Games\Slime Rancher"
    ```
-3. Compile against an **unmodified** `UnityEngine.CoreModule.dll`, because the Standalone install replaces that file in the game. Copy the original from a clean install, then update the `UnityEngine.CoreModule` reference in `SRMP/SRMP.csproj` to point to it.
+3. Compile against an **unmodified** `UnityEngine.CoreModule.dll`, because the Standalone install replaces that file in the game. Copy the `Managed` folder from a clean install and pass it with `-p:PristineManaged="<that folder>"`.
 
 The output is `SRMP.dll`; put it in the game's `Mods` folder.
 
@@ -163,9 +164,9 @@ Debug builds include a test harness (`SRMP/Debug/AutoTest.cs`) that lets one PC 
 | Option | Effect |
 |---|---|
 | `-srmp-user NAME` | Username for this run (not saved) |
-| `-srmp-host PORT` / `-srmp-save GAME` | Load a save from the main menu and host it |
-| `-srmp-join IP:PORT` | Join from the main menu |
-| `-srmp-cmdfile PATH` | Poll a file for test commands (`spawn`, `feed`, `upgrade`, `drones`, `count`, `menu`, `quit` and more) |
+| `-srmp-host PORT\|auto` / `-srmp-save GAME` | Load a save from the main menu and host it (`auto` picks the first free port from 16500) |
+| `-srmp-join IP[:PORT]` | Join from the main menu (without a port, find the host on 16500–16509) |
+| `-srmp-cmdfile PATH` | Poll a file for test commands (`spawn`, `feed`, `upgrade`, `drones`, `count`, `join`, `upnp`, `menu`, `quit` and more) |
 | `-srmp-lag MS` / `-srmp-loss FRACTION` | Simulate an internet link |
 
 Results are written to the game log with the prefix `[AUTOTEST]`.
@@ -181,6 +182,7 @@ Results are written to the game log with the prefix `[AUTOTEST]`.
 - [x] Drones no longer stall or freeze
 - [x] Self-healing upgrade sync
 - [x] Automatic host save backups
+- [x] Fixed hosting port with automatic UPnP port mapping
 - [ ] Server codes, if players want them back (a replacement for the offline code service)
 - [ ] Test as an SRML mod
 - [ ] Bugs from the [original list](https://github.com/SatyPardus/srmp-public) that haven't been checked yet:
