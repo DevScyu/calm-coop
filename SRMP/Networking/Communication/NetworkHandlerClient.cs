@@ -1696,7 +1696,7 @@ namespace SRMultiplayer.Networking
         {
             if (Globals.Actors.TryGetValue(packet.ID, out NetworkActor netActor))
             {
-                netActor.PositionRotationUpdate(packet.Position, packet.Rotation, false);
+                netActor.AddSample(packet.SendTime, packet.Owner, packet.Position, packet.Rotation);
             }
         }
 
@@ -1729,7 +1729,7 @@ namespace SRMultiplayer.Networking
                 netActor.Owner = packet.Owner;
                 netActor.Ident = packet.Ident;
                 netActor.RegionSet = packet.RegionSet;
-                netActor.PositionRotationUpdate(packet.Position, packet.Rotation, true);
+                netActor.PlaceAt(packet.Position, packet.Rotation);
 
                 Globals.Actors.Add(netActor.ID, netActor);
             }
@@ -1754,7 +1754,7 @@ namespace SRMultiplayer.Networking
                         netActor.Owner = actorData.Owner;
                         netActor.Ident = actorData.Ident;
                         netActor.RegionSet = actorData.RegionSet;
-                        netActor.PositionRotationUpdate(actorData.Position, actorData.Rotation, true);
+                        netActor.PlaceAt(actorData.Position, actorData.Rotation);
 
                         if (actorData.ProduceModel != null)
                         {

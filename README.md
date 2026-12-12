@@ -43,6 +43,7 @@ Some of what's different from SRMP 1525:
 * Both players see a slime's mood: the hungry face, a hunter's cloak with its sound, a rock slime rolling and the wiggle before a pounce. A feral slime has one aura.
 * Boom explosions, rad auras and feral stomps happen once, at the same moment for both players, and hurt or push whoever is near.
 * A tarr slime's tentacle and a tangle slime's vine reach for the same chicken or food on both screens. Dervish tornados and whirlwinds show for both players. Crystal spikes land in the same places and hurt whoever touches them.
+* Slimes and other things the other player owns move at the speed they really moved, and a lag spike or late packet no longer makes them jump ahead.
 * Drones no longer stall or freeze.
 * Guests keep their vacpack: the host's save remembers it, so it's there when they rejoin.
 * The host's save is backed up when hosting starts and every 10 minutes.

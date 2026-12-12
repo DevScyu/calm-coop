@@ -43,7 +43,7 @@ namespace SRMultiplayer.Patches
                 netActor.Owner = Globals.LocalID;
                 netActor.Ident = (ushort)id;
                 netActor.RegionSet = (byte)regionSetId;
-                netActor.PositionRotationUpdate(gameObj.transform.position, gameObj.transform.rotation, true);
+                netActor.PlaceAt(gameObj.transform.position, gameObj.transform.rotation);
                 if (Globals.IsServer)
                 {
                     netActor.KnownPlayers.AddRange(Globals.Players.Values.Where(p => p.HasLoaded));

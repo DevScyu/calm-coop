@@ -1478,7 +1478,7 @@ namespace SRMultiplayer.Networking
             {
                 if (netActor.Owner == player.ID)
                 {
-                    netActor.PositionRotationUpdate(packet.Position, packet.Rotation, false);
+                    netActor.AddSample(packet.SendTime, packet.Owner, packet.Position, packet.Rotation);
 
                     packet.SendToAllExcept(player, NetDeliveryMethod.Unreliable);
                 }
@@ -1508,7 +1508,7 @@ namespace SRMultiplayer.Networking
                 netActor.Owner = player.ID;
                 netActor.Ident = packet.Ident;
                 netActor.RegionSet = packet.RegionSet;
-                netActor.PositionRotationUpdate(packet.Position, packet.Rotation, true);
+                netActor.PlaceAt(packet.Position, packet.Rotation);
                 netActor.KnownPlayers.AddRange(Globals.Players.Values.Where(p => p.HasLoaded));
 
                 var resourceCycle = actorObj.GetComponentInChildren<ResourceCycle>(true);

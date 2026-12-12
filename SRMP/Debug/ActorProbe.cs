@@ -10,8 +10,9 @@ namespace SRMultiplayer.Debugging
 {
     /// <summary>
     /// Test builds only: AutoTest's actorprobe and netstats. actorprobe logs once a second, for actors near the
-    /// player that another player owns: the highest drawn speed (distance moved in a frame / Time.deltaTime),
-    /// the most position updates one actor got in a single frame, and how many actor position packets arrived
+    /// player that another player owns: the highest drawn speed (distance moved in a frame / Time.unscaledDeltaTime,
+    /// the same clock playback advances by), the most times one actor's position was written in a single frame
+    /// (playback writes once, so this stays 1), and how many actor position packets arrived
     /// after a newer one (by Lidgren's own sequence number).
     /// </summary>
     public static class ActorProbe
@@ -74,12 +75,12 @@ namespace SRMultiplayer.Debugging
                 m_NextLog = now + 1f;
                 Track();
             }
-            if (Time.deltaTime <= 0) return;
+            if (Time.unscaledDeltaTime <= 0) return;
             foreach (var kv in m_Drawn.ToList())
             {
                 if (kv.Key == null) continue;
                 var pos = kv.Key.transform.position;
-                float speed = (pos - kv.Value).magnitude / Time.deltaTime;
+                float speed = (pos - kv.Value).magnitude / Time.unscaledDeltaTime;
                 if (speed > m_MaxSpeed) { m_MaxSpeed = speed; m_Fastest = kv.Key; }
                 m_Drawn[kv.Key] = pos;
             }
