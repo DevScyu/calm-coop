@@ -153,6 +153,7 @@ namespace SRMultiplayer
         private string m_State;
         private bool m_ShowAddress;
         private string m_NameDraft;
+        private bool m_Shift = true;
         private readonly int[] m_Octets = new int[4];
         private InputField m_AddressField;
 
@@ -220,7 +221,7 @@ namespace SRMultiplayer
             var server = NetworkServer.Instance;
             return string.Join("|", m_Page, Globals.IsServer, Globals.IsClient, client.LocalGames.Count, client.LookingForGameAt,
                 string.Join(",", Globals.Players.Values.Select(p => p?.Username)), server.PortMapping, server.PublicAddress, m_ShowAddress,
-                NetworkServer.UPnPEnabled, Globals.Username, m_NameDraft);
+                NetworkServer.UPnPEnabled, Globals.Username, m_NameDraft, m_Shift);
         }
 
         /// <summary>Switches page; Update rebuilds next frame, so a button never destroys itself mid-click.</summary>
@@ -228,6 +229,7 @@ namespace SRMultiplayer
         {
             m_Page = page;
             m_NameDraft = page == Page.Name ? Globals.Username : null;
+            m_Shift = string.IsNullOrEmpty(m_NameDraft);
         }
 
         private void Rebuild()
@@ -337,21 +339,7 @@ namespace SRMultiplayer
         private void NamePage()
         {
             Text("Name: " + m_NameDraft);
-            var grid = new GameObject("SRMP_Letters", typeof(RectTransform), typeof(GridLayoutGroup), typeof(LayoutElement));
-            grid.transform.SetParent(m_Column, false);
-            Size(grid.transform, 13 * 56, 3 * 48);
-            var layout = grid.GetComponent<GridLayoutGroup>();
-            layout.cellSize = new Vector2(52, 44);
-            layout.spacing = new Vector2(4, 4);
-            layout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            layout.constraintCount = 13;
-            foreach (char c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
-            {
-                var b = NativeMultiplayerMenu.CloneButton(m_ButtonTemplate, grid.transform, c.ToString(), () => Type(c));
-                b.name = "SRMP_Key" + c;
-                b.navigation = new Navigation { mode = Navigation.Mode.Automatic };
-            }
-            Button("Delete", () => { if (m_NameDraft.Length > 0) m_NameDraft = m_NameDraft.Substring(0, m_NameDraft.Length - 1); });
+            Keyboard();
             bool valid = m_NameDraft.Length > 0 && NativeMultiplayerMenu.UsernamePattern.IsMatch(m_NameDraft);
             if (!valid) Text("Names start with a letter or _, and use only letters, numbers and _.");
             else Button("Done", () =>
@@ -360,6 +348,63 @@ namespace SRMultiplayer
                 PlayerPrefs.SetString("SRMP_Username", m_NameDraft);
                 Show(Page.Home);
             });
+        }
+
+        /// <summary>
+        /// A phone-style QWERTY keyboard built from the game's buttons. Rows are centred, which gives the usual stagger;
+        /// the d-pad moves between keys with automatic navigation. Shift capitalises the next letter, and is on while the name is empty.
+        /// </summary>
+        private void Keyboard()
+        {
+            const float key = 52, gap = 4, wide = 2 * key + gap;
+            var board = new GameObject("SRMP_Keyboard", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            board.transform.SetParent(m_Column, false);
+            Size(board.transform, 10 * (key + gap), 4 * (44 + gap));
+            var rows = board.GetComponent<VerticalLayoutGroup>();
+            rows.spacing = gap;
+            rows.childAlignment = TextAnchor.UpperCenter;
+            rows.childControlWidth = rows.childControlHeight = true;
+            rows.childForceExpandWidth = rows.childForceExpandHeight = false;
+
+            foreach (var letters in new[] { "1234567890", "QWERTYUIOP", "ASDFGHJKL", "\u21E7ZXCVBNM_\b" })
+            {
+                var row = new GameObject("SRMP_KeyRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement)).transform;
+                row.SetParent(board.transform, false);
+                row.GetComponent<LayoutElement>().preferredHeight = 44;
+                var layout = row.GetComponent<HorizontalLayoutGroup>();
+                layout.spacing = gap;
+                layout.childAlignment = TextAnchor.MiddleCenter;
+                layout.childControlWidth = layout.childControlHeight = true;
+                layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+                foreach (char c in letters)
+                {
+                    Button b;
+                    if (c == '\u21E7') { b = NativeMultiplayerMenu.CloneButton(m_ButtonTemplate, row, "Shift", () => m_Shift = !m_Shift); b.name = "SRMP_KeyShift"; }
+                    else if (c == '\b') { b = NativeMultiplayerMenu.CloneButton(m_ButtonTemplate, row, "Delete", Backspace); b.name = "SRMP_KeyDelete"; }
+                    else
+                    {
+                        string label = char.IsLetter(c) && !m_Shift ? char.ToLower(c).ToString() : c.ToString();
+                        b = NativeMultiplayerMenu.CloneButton(m_ButtonTemplate, row, label, () => Type(label[0]));
+                        b.name = "SRMP_Key" + c;
+                    }
+                    var le = b.GetComponent<LayoutElement>() ?? b.gameObject.AddComponent<LayoutElement>();
+                    le.minWidth = le.preferredWidth = c == '\u21E7' || c == '\b' ? wide : key;
+                    le.flexibleWidth = 0;
+                    b.navigation = new Navigation { mode = Navigation.Mode.Automatic };
+                }
+            }
+        }
+
+        private static Selectable BottomMiddleKey(Transform keyboard)
+        {
+            var keys = keyboard.GetChild(keyboard.childCount - 1).GetComponentsInChildren<Selectable>();
+            return keys[keys.Length / 2];
+        }
+
+        private void Backspace()
+        {
+            if (m_NameDraft.Length > 0) m_NameDraft = m_NameDraft.Substring(0, m_NameDraft.Length - 1);
+            if (m_NameDraft.Length == 0) m_Shift = true;
         }
 
         private void NotHostingPage()
@@ -431,7 +476,7 @@ namespace SRMultiplayer
         {
             foreach (char c in Input.inputString)
             {
-                if (c == '\b') { if (m_NameDraft.Length > 0) m_NameDraft = m_NameDraft.Substring(0, m_NameDraft.Length - 1); }
+                if (c == '\b') Backspace();
                 else if (char.IsLetterOrDigit(c) && c < 128 || c == '_') Type(c);
             }
         }
@@ -439,6 +484,7 @@ namespace SRMultiplayer
         private void Type(char c)
         {
             if (m_NameDraft.Length < 30) m_NameDraft += c;
+            if (char.IsLetter(c)) m_Shift = false;
         }
 
         public void Step(int index, int delta)
@@ -466,15 +512,17 @@ namespace SRMultiplayer
             var groups = m_Column.Cast<Transform>()
                 .Select(c => c.GetComponentsInChildren<Selectable>(false).Where(s => s.IsActive()).ToList())
                 .Where(g => g.Count > 0).ToList();
+            var keyboard = m_Column.Find("SRMP_Keyboard");
             for (int i = 0; i < groups.Count; i++)
             {
-                bool grid = groups[i][0].transform.parent.GetComponent<GridLayoutGroup>() != null;
-                if (grid) continue;
+                if (keyboard != null && groups[i][0].transform.IsChildOf(keyboard)) continue;
+                var above = i > 0 ? groups[i - 1][0] : null;
+                if (above != null && keyboard != null && above.transform.IsChildOf(keyboard)) above = BottomMiddleKey(keyboard);
                 foreach (var s in groups[i])
                 {
                     var nav = s.navigation;
                     nav.mode = Navigation.Mode.Explicit;
-                    nav.selectOnUp = i > 0 ? groups[i - 1][0] : null;
+                    nav.selectOnUp = above;
                     nav.selectOnDown = i < groups.Count - 1 ? groups[i + 1][0] : null;
                     nav.selectOnLeft = nav.selectOnRight = null;
                     s.navigation = nav;
