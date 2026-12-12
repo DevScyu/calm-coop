@@ -58,7 +58,7 @@ Both players need the same build. Progress is saved only on the host's computer.
 
 Build 15251, the latest release, doesn't have the Multiplayer button yet. It shows a grey SRMP window on the main menu instead; [Hosting and joining](https://github.com/DevScyu/calm-coop/wiki/Hosting-and-joining) covers both.
 
-calm-coop doesn't use a mod loader. Don't install it alongside SRML yet: support for SRML is on the roadmap.
+calm-coop doesn't use a mod loader. Don't install it alongside SRML yet.
 
 ## Guides
 
@@ -68,10 +68,6 @@ calm-coop doesn't use a mod loader. Don't install it alongside SRML yet: support
 * [Troubleshooting](https://github.com/DevScyu/calm-coop/wiki/Troubleshooting)
 * [Compatibility](https://github.com/DevScyu/calm-coop/wiki/Compatibility): stores, operating systems and other mods
 * [Building from source](https://github.com/DevScyu/calm-coop/wiki/Building-from-source), including the two-instance test harness
-
-## Roadmap
-
-![Roadmap. Now: rejoin after a drop, guests keep their vacpack, works with SRML mods, invite codes. Next: clear join checks, join Steam friends, optional password. Later: public game list if players ask, relay for strict routers.](assets/roadmap.svg)
 
 ## Contributing
 
