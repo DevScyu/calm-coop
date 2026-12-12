@@ -14,6 +14,20 @@
 
 **Recent host**: a host the player joined successfully before. It's remembered so they can rejoin without typing. The Multiplayer screen lists them under "Recent games".
 
-**Server code**: a short code that stands for a host, so a guest can join without knowing the host's IP address. Server codes need a server-code service, which is planned but doesn't exist yet.
+**Invite code**: a short code the host sends to friends that stands for the host's public address and hosting port. No service is involved, so it only works where joining by IP would (UPnP or a forwarded port).
+
+**Server code**: the old SRMP way to join through Saty's server-code service, which is offline. Replaced by invite codes.
+
+**Guest progress**: what a guest carries between sessions in one host's world, starting with their vacpack. The host's save keeps it per guest; the guest's own saves are never touched.
+
+**Rejoin**: connecting again to the host a guest just lost, without going back through the Multiplayer screen.
+
+**Password**: an optional word the host sets; a guest must enter it to join, whichever way they join.
+
+**Steam join**: joining a host through Steam (a friend's game or an invite) instead of an IP address. It needs no ports opened and works only between Steam copies of the game.
+
+**Required mod**: a mod that changes the shared world, so host and guest must both have it, at the same version, to play together.
+
+**Client-only mod**: a mod that only changes one player's own view or controls, such as a UI mod. It doesn't need to match between host and guest.
 
 **Owner** (of an actor): the player whose game simulates that slime, item or drone and sends its state to everyone else.
