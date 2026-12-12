@@ -13,6 +13,7 @@ namespace SRMultiplayer
     /// Test automation for running two game instances on one PC. Only active when launched with
     /// these command-line options (normal players never see it):
     ///   -srmp-user NAME           use this username for this run (not saved)
+    ///   -srmp-uuid GUID           use this player UUID for this run (not saved), to test several guests
     ///   -srmp-host PORT|auto      at the main menu, load -srmp-save (or Continue), then host on PORT
     ///                             (auto: the first free port from 16500, as the Host button does)
     ///   -srmp-save GAMENAME       which save to load when hosting
@@ -72,6 +73,8 @@ namespace SRMultiplayer
             var user = Arg(args, "-srmp-user");
             Active = m_HostPort != null || m_Join != null || m_CmdFile != null || user != null;
             if (user != null) Globals.Username = user;
+            var uuid = Arg(args, "-srmp-uuid");
+            if (uuid != null) Globals.UserData.UUID = new Guid(uuid);
             if (!Active) { enabled = false; return; }
             SceneManager.activeSceneChanged += (from, to) =>
             {
@@ -396,6 +399,14 @@ namespace SRMultiplayer
                     break;
                 case "console": // pass through to the SRMP console (cheat money 100, sleep 2, ...)
                     GetComponent<SRMPConsole>().RunCommand(string.Join(" ", a.Skip(1)));
+                    break;
+                case "vac": // the vacpack's slots, both modes
+                    foreach (var mode in scene.PlayerState.model.ammoDict)
+                        Out($"vac {mode.Key} " + string.Join(" ", mode.Value.slots.Select(s => s == null ? "-" : $"{s.id}x{s.count}")));
+                    break;
+                case "vacset": // vacset SLOT ID COUNT: put COUNT of ID in a DEFAULT-mode slot
+                    scene.PlayerState.model.ammoDict[PlayerState.AmmoMode.DEFAULT].slots[int.Parse(a[1])] = new Ammo.Slot(Id(a[2]), int.Parse(a[3]));
+                    Out("vacset done");
                     break;
                 case "save":
                     SRSingleton<GameContext>.Instance.AutoSaveDirector.SaveAllNow();
