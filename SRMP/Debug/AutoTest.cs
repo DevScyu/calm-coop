@@ -1,4 +1,5 @@
 using SRMultiplayer.Networking;
+using SRMultiplayer.Packets;
 using System;
 using System.IO;
 using System.Linq;
@@ -408,6 +409,18 @@ namespace SRMultiplayer
                         Out("count r=" + r + ": " + string.Join(" ", groups));
                         break;
                     }
+                case "where": // where ID [radius]  -> actor id, owner and position of every actor of that type near the player
+                    {
+                        float r = a.Length > 2 ? float.Parse(a[2]) : 40f;
+                        var p = scene.Player.transform.position;
+                        foreach (var x in UnityEngine.Object.FindObjectsOfType<Identifiable>().Where(x => x.id.ToString() == a[1] && (x.transform.position - p).magnitude <= r))
+                        {
+                            var na = x.GetComponent<NetworkActor>();
+                            var q = x.transform.position;
+                            Out($"where {x.id}#{na?.ID} owner={(na == null ? "-" : na.IsLocal ? "L" : "R" + na.Owner)} pos=({q.x:0.00} {q.y:0.00} {q.z:0.00})");
+                        }
+                        break;
+                    }
                 case "ai": // ai [radius]  -> each slime or chicken near the player: owner, current behaviour, chicken animator bools
                     {
                         float r = a.Length > 1 ? float.Parse(a[1]) : 40f;
@@ -478,6 +491,42 @@ namespace SRMultiplayer
                         }
                         int auras = feral == null || feral.auraPrefab == null ? 0 : slime.GetComponentsInChildren<Transform>(true).Count(t => t.name.StartsWith(feral.auraPrefab.name));
                         Out($"mood #{a[1]} owner={(slime.IsLocal ? "L" : "R" + slime.Owner)} hunger={slime.GetComponent<SlimeEmotions>().GetCurr(SlimeEmotions.Emotion.HUNGER):0.00} agitation={slime.GetComponent<SlimeEmotions>().GetCurr(SlimeEmotions.Emotion.AGITATION):0.00} seeking={face.seekingFood} face={face.currState} opacity={(stealth == null ? -1 : stealth.currentOpacity):0.00}->{(stealth == null ? -1 : stealth.targetOpacity):0.00} rock={body.GetBool("RockMode")} wiggle={body.GetBool("ButtWiggle")} feral={(feral == null ? "none" : feral.model.isFeral.ToString())} auras={auras}");
+                        break;
+                    }
+                case "effect": // effect ACTOR_ID|nearest boom|rad|stomp -> start the slime's effect as its behaviour does (the owner sends it)
+                    {
+                        Func<NetworkActor, bool> hasEffect = x => a[2] == "boom" ? x.GetComponent<BoomSlimeExplode>() != null : a[2] == "rad" ? x.GetComponent<RadSlimeExpand>() != null : x.GetComponent<FeralSlimeButtstomp>() != null;
+                        var slime = a[1] == "nearest"
+                            ? UnityEngine.Object.FindObjectsOfType<NetworkActor>().Where(hasEffect).OrderBy(x => (x.transform.position - scene.Player.transform.position).sqrMagnitude).First()
+                            : Globals.Actors[int.Parse(a[1])];
+                        switch (a[2])
+                        {
+                            case "boom": slime.GetComponent<BoomSlimeExplode>().Selected(); break;
+                            case "rad": slime.GetComponent<RadSlimeExpand>().Selected(); break;
+                            case "stomp": slime.GetComponent<FeralSlimeButtstomp>().StompingAction(); break;
+                        }
+                        Out($"effect #{slime.ID} {a[2]} owner={(slime.IsLocal ? "L" : "R" + slime.Owner)}");
+                        break;
+                    }
+                case "forge": // forge ACTOR_ID boom|rad|stomp -> send the effect's packet for an actor whether or not this game owns it
+                    {
+                        var type = a[2] == "boom" ? PacketActorFX.FXType.BoomStart : a[2] == "rad" ? PacketActorFX.FXType.RadExpand : PacketActorFX.FXType.Buttstomp;
+                        new PacketActorFX() { ID = int.Parse(a[1]), Type = (byte)type, Count = 1 }.Send();
+                        Out($"forge #{a[1]} {a[2]}");
+                        break;
+                    }
+                case "vitals": // vitals [ACTOR_ID] -> the player's health, rads and position, and the actor's position and rad aura scales
+                    {
+                        var p = scene.Player.transform.position;
+                        string actor = "";
+                        if (a.Length > 1)
+                        {
+                            var slime = Globals.Actors[int.Parse(a[1])];
+                            var p2 = slime.transform.position;
+                            var aura = slime.GetComponentsInChildren<RadExpandMarker>().Select(m => m.transform.localScale.x.ToString("0.00") + (m.GetComponent<RadSource>() != null ? " radsource" : ""));
+                            actor = $" actor=({p2.x:0.00} {p2.y:0.00} {p2.z:0.00}) aura=[{string.Join(",", aura)}]";
+                        }
+                        Out($"vitals health={scene.PlayerState.GetCurrHealth()} rads={scene.PlayerState.GetCurrRad()} pos=({p.x:0.00} {p.y:0.00} {p.z:0.00}){actor}");
                         break;
                     }
                 case "disown": // disown ACTOR_ID -> this game forgets the actor's owner (sends nothing), so the host simulates it as unowned

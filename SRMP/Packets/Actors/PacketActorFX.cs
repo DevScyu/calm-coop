@@ -22,7 +22,10 @@ namespace SRMultiplayer.Packets
             SeekingFood,
             Stealth,
             RockMode,
-            ButtWiggle
+            ButtWiggle,
+            BoomStart,
+            RadExpand,
+            Buttstomp
         }
         public int ID;
         public byte Type;

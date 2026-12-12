@@ -14,7 +14,7 @@ namespace SRMultiplayer
 
         //setup global objects for refrence usage
         public static int Version;
-        public static int ProtocolNumber = 15254;
+        public static int ProtocolNumber = 15255;
         public static UserData UserData;
         public static GameObject BeatrixModel;
         public static RuntimeAnimatorController BeatrixController;
