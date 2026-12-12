@@ -66,6 +66,10 @@ namespace SRMultiplayer
         private void Awake()
         {
             var args = Environment.GetCommandLineArgs();
+#if DEBUG
+            var protocol = Arg(args, "-srmp-protocol");
+            if (protocol != null) Globals.ProtocolNumber = int.Parse(protocol);
+#endif
             m_HostPort = Arg(args, "-srmp-host");
             m_Save = Arg(args, "-srmp-save");
             m_Join = Arg(args, "-srmp-join");

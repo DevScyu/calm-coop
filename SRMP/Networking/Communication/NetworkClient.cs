@@ -107,7 +107,7 @@ namespace SRMultiplayer.Networking
             Status = ConnectionStatus.Connecting;
 
             NetOutgoingMessage hail = CreateMessage();
-            hail.Write(Globals.Version);
+            hail.Write(Globals.ProtocolNumber);
             hail.Write(Globals.UserData.UUID.ToByteArray());
             hail.Write(username);
             hail.Write(Globals.Mods.Count);
@@ -134,7 +134,7 @@ namespace SRMultiplayer.Networking
             }
 
             NetOutgoingMessage hail = CreateMessage();
-            hail.Write(Globals.Version);
+            hail.Write(Globals.ProtocolNumber);
             hail.Write(Globals.UserData.UUID.ToByteArray());
             hail.Write(username);
             hail.Write(Globals.Mods.Count);

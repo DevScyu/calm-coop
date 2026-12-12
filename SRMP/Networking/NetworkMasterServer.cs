@@ -56,7 +56,7 @@ namespace SRMultiplayer.Networking
 
             NetOutgoingMessage hail = CreateMessage();
             hail.Write(Globals.Username);
-            hail.Write(Globals.Version);
+            hail.Write(Globals.ProtocolNumber);
             m_Client.Connect(MasterServerIP, MasterServerPort, hail);
         }
 

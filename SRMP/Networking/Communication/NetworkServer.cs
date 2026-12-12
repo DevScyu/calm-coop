@@ -235,15 +235,15 @@ namespace SRMultiplayer.Networking
                         break;
                     case NetIncomingMessageType.ConnectionApproval:
                         {
-                            int version = im.ReadInt32();
+                            int protocolNumber = im.ReadInt32();
                             Guid uuid = new Guid(im.ReadBytes(16));
                             string username = im.ReadString();
 
-                            SRMP.Log($"{username} ({uuid} {im.SenderConnection.RemoteEndPoint.Address.ToString()}) connects with version {version}");
+                            SRMP.Log($"{username} ({uuid} {im.SenderConnection.RemoteEndPoint.Address.ToString()}) connects with protocol number {protocolNumber}");
 
-                            if (version != Globals.Version)
+                            if (protocolNumber != Globals.ProtocolNumber)
                             {
-                                im.SenderConnection.Deny($"Version mismatch. Required version: {Globals.Version}");
+                                im.SenderConnection.Deny($"Version mismatch. Required version: {Globals.ProtocolNumber}");
                                 break;
                             }
                             Regex rg = NativeMultiplayerMenu.UsernamePattern;

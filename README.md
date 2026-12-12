@@ -54,7 +54,7 @@ The full list is on the wiki: [Changes from SRMP 1525](https://github.com/DevScy
 3. The host opens **Multiplayer > Host a game** and picks a save.
 4. The guest opens **Multiplayer** and picks the host's game, or joins with the host's IP address.
 
-Both players need the same build. Progress is saved only on the host's computer.
+Both players need the same release. Progress is saved only on the host's computer.
 
 Build 15251, the latest release, doesn't have the Multiplayer button yet. It shows a grey SRMP window on the main menu instead; [Hosting and joining](https://github.com/DevScyu/calm-coop/wiki/Hosting-and-joining) covers both.
 
