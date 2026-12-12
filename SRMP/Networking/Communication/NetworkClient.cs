@@ -56,12 +56,14 @@ namespace SRMultiplayer.Networking
         private IPAddress m_ProbeAddress;
         private float m_ProbeUntil;
         public string LookingForGameAt => m_ProbeAddress != null ? m_ProbeHost : null;
+        public bool IsJoining => Status != ConnectionStatus.Disconnected || m_ProbeAddress != null;
 
         // What the player picked to join, remembered as a recent host once the connection succeeds.
         private string m_JoinName, m_JoinAddress;
 
         public void JoinLocal(LocalGame game)
         {
+            if (IsJoining) return;
             m_JoinName = game.Name;
             m_JoinAddress = game.IP;
             Connect(game.IP, game.Port, Globals.Username);
@@ -73,6 +75,7 @@ namespace SRMultiplayer.Networking
         /// </summary>
         public void Join(string address, string name = null)
         {
+            if (IsJoining) return;
             address = address.Trim();
             m_JoinName = name;
             m_JoinAddress = address;

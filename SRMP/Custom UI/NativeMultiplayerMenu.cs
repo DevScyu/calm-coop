@@ -24,6 +24,7 @@ namespace SRMultiplayer
 
         /// <summary>Set when a save is picked from the main menu's Host list; MultiplayerUI hosts once it loads.</summary>
         public static bool HostWhenLoaded;
+        public static string PortsInUse => $"Couldn't start hosting. Ports {NetworkServer.BasePort} to {NetworkServer.BasePort + NetworkServer.PortCount - 1} are all in use.";
 
         public static Button CloneButton(Button template, Transform parent, string label, UnityAction onClick)
         {
@@ -35,7 +36,9 @@ namespace SRMultiplayer
             var b = go.GetComponent<Button>();
             b.onClick = new Button.ButtonClickedEvent();
             b.onClick.AddListener(onClick);
-            go.GetComponentInChildren<TMP_Text>().text = label;
+            var text = go.GetComponentInChildren<TMP_Text>();
+            text.richText = false; // game and player names come from the network
+            text.text = label;
             return b;
         }
 
@@ -156,6 +159,7 @@ namespace SRMultiplayer
         private bool m_Shift = true;
         private readonly int[] m_Octets = new int[4];
         private InputField m_AddressField;
+        private string m_AddressText;
 
         public void Init(TMP_Text title, Transform column, GameObject textFieldSource)
         {
@@ -219,9 +223,11 @@ namespace SRMultiplayer
         {
             var client = SRSingleton<NetworkClient>.Instance;
             var server = NetworkServer.Instance;
-            return string.Join("|", m_Page, Globals.IsServer, Globals.IsClient, client.LocalGames.Count, client.LookingForGameAt,
-                string.Join(",", Globals.Players.Values.Select(p => p?.Username)), server.PortMapping, server.PublicAddress, m_ShowAddress,
-                NetworkServer.UPnPEnabled, Globals.Username, m_NameDraft, m_Shift);
+            // The Join page's address field must survive while the player types, so LAN results only count on Home.
+            bool home = m_Page == Page.Home && Levels.isMainMenu();
+            return string.Join("|", m_Page, Globals.IsServer, Globals.IsClient, home ? client.LocalGames.Count : 0, home && client.IsJoining,
+                client.LookingForGameAt, string.Join(",", Globals.Players.Values.Select(p => p?.Username)), server.PortMapping, server.PublicAddress,
+                m_ShowAddress, NetworkServer.UPnPEnabled, Globals.Username, m_NameDraft, m_Shift);
         }
 
         /// <summary>Switches page; Update rebuilds next frame, so a button never destroys itself mid-click.</summary>
@@ -230,6 +236,7 @@ namespace SRMultiplayer
             m_Page = page;
             m_NameDraft = page == Page.Name ? Globals.Username : null;
             m_Shift = string.IsNullOrEmpty(m_NameDraft);
+            if (page == Page.Join) m_AddressText = string.Join(".", m_Octets);
         }
 
         private void Rebuild()
@@ -282,6 +289,11 @@ namespace SRMultiplayer
 
             Text("Games on your network");
             var client = SRSingleton<NetworkClient>.Instance;
+            if (client.IsJoining)
+            {
+                Text("Joining...");
+                return;
+            }
             foreach (var game in client.LocalGames.Take(4))
                 Button(game.Name, () => client.JoinLocal(game));
             if (client.LocalGames.Count == 0) Text("No games found on your network.");
@@ -326,13 +338,13 @@ namespace SRMultiplayer
                 m_AddressField.gameObject.name = "SRMP_AddressField";
                 Size(m_AddressField.transform, ButtonSize.x, ButtonSize.y * 1.3f);
                 m_AddressField.gameObject.SetActive(true);
-                m_AddressField.text = string.Join(".", m_Octets);
+                m_AddressField.text = m_AddressText;
                 m_AddressField.onValueChanged.AddListener(FieldChanged);
             }
             if (client.LookingForGameAt != null) Text($"Looking for a game at {client.LookingForGameAt}...");
             else Button("Join", () =>
             {
-                string address = m_AddressField != null && !string.IsNullOrWhiteSpace(m_AddressField.text) ? m_AddressField.text.Trim() : string.Join(".", m_Octets);
+                string address = !string.IsNullOrWhiteSpace(m_AddressText) ? m_AddressText.Trim() : string.Join(".", m_Octets);
                 PlayerPrefs.SetString("SRMP_IP", address);
                 client.Join(address);
             }).name = "SRMP_Join";
@@ -344,13 +356,22 @@ namespace SRMultiplayer
             Keyboard();
             bool valid = m_NameDraft.Length > 0 && NativeMultiplayerMenu.UsernamePattern.IsMatch(m_NameDraft);
             if (!valid) Text("Names start with a letter or _, and use only letters, numbers and _.");
-            else Button("Done", () =>
-            {
-                Globals.Username = m_NameDraft;
-                PlayerPrefs.SetString("SRMP_Username", m_NameDraft);
-                Show(Page.Home);
-            });
+            else Button("Done", SaveName);
         }
+
+        private void SaveName()
+        {
+            if (!NativeMultiplayerMenu.UsernamePattern.IsMatch(m_NameDraft)) return;
+            Globals.Username = m_NameDraft;
+            PlayerPrefs.SetString("SRMP_Username", m_NameDraft);
+            Show(Page.Home);
+        }
+
+        /// <summary>Enter or Space on a physical keyboard also submits the selected key; typing handles those keys instead.</summary>
+        private UnityAction KeyAction(UnityAction action) => () =>
+        {
+            if (!Input.GetKeyDown(KeyCode.Return) && !Input.GetKeyDown(KeyCode.KeypadEnter) && !Input.GetKeyDown(KeyCode.Space)) action();
+        };
 
         /// <summary>
         /// A phone-style QWERTY keyboard built from the game's buttons. Rows are centred, which gives the usual stagger;
@@ -381,12 +402,12 @@ namespace SRMultiplayer
                 foreach (char c in letters)
                 {
                     Button b;
-                    if (c == '\u21E7') { b = NativeMultiplayerMenu.CloneButton(m_ButtonTemplate, row, "Shift", () => m_Shift = !m_Shift); b.name = "SRMP_KeyShift"; }
-                    else if (c == '\b') { b = NativeMultiplayerMenu.CloneButton(m_ButtonTemplate, row, "Delete", Backspace); b.name = "SRMP_KeyDelete"; }
+                    if (c == '\u21E7') { b = NativeMultiplayerMenu.CloneButton(m_ButtonTemplate, row, "Shift", KeyAction(() => m_Shift = !m_Shift)); b.name = "SRMP_KeyShift"; }
+                    else if (c == '\b') { b = NativeMultiplayerMenu.CloneButton(m_ButtonTemplate, row, "Delete", KeyAction(Backspace)); b.name = "SRMP_KeyDelete"; }
                     else
                     {
                         string label = char.IsLetter(c) && !m_Shift ? char.ToLower(c).ToString() : c.ToString();
-                        b = NativeMultiplayerMenu.CloneButton(m_ButtonTemplate, row, label, () => Type(label[0]));
+                        b = NativeMultiplayerMenu.CloneButton(m_ButtonTemplate, row, label, KeyAction(() => Type(label[0])));
                         b.name = "SRMP_Key" + c;
                     }
                     var le = b.GetComponent<LayoutElement>() ?? b.gameObject.AddComponent<LayoutElement>();
@@ -415,7 +436,7 @@ namespace SRMultiplayer
             Button("Host this game", () =>
             {
                 if (!NetworkServer.Instance.StartServer())
-                    NativeMultiplayerMenu.ShowError($"Couldn't start hosting. Ports {NetworkServer.BasePort} to {NetworkServer.BasePort + NetworkServer.PortCount - 1} are all in use.");
+                    NativeMultiplayerMenu.ShowError(NativeMultiplayerMenu.PortsInUse);
                 m_ShowAddress = false;
             });
             Button("Open a port on my router (UPnP): " + (NetworkServer.UPnPEnabled ? "On" : "Off"), () => NetworkServer.UPnPEnabled = !NetworkServer.UPnPEnabled).name = "SRMP_UPnP";
@@ -479,6 +500,7 @@ namespace SRMultiplayer
             foreach (char c in Input.inputString)
             {
                 if (c == '\b') Backspace();
+                else if (c == '\n' || c == '\r') SaveName();
                 else if (char.IsLetterOrDigit(c) && c < 128 || c == '_') Type(c);
             }
         }
@@ -540,6 +562,7 @@ namespace SRMultiplayer
 
         private void FieldChanged(string text)
         {
+            m_AddressText = text;
             var parts = text.Trim().Split('.');
             if (parts.Length != 4) return;
             var values = new int[4];
@@ -556,6 +579,7 @@ namespace SRMultiplayer
         {
             var t = Instantiate(m_LabelTemplate.gameObject, m_Column).GetComponent<TMP_Text>();
             t.gameObject.SetActive(true);
+            t.richText = false;
             t.text = text;
         }
 

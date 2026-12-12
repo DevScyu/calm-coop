@@ -13,6 +13,8 @@ namespace SRMultiplayer.Patches
         {
             try
             {
+                // Back at the menu, a save picked on the Host page but quit before hosting started must not host the next load.
+                NativeMultiplayerMenu.HostWhenLoaded = false;
                 var load = __instance.loadBtn;
                 var button = NativeMultiplayerMenu.CloneButton(load, load.transform.parent, NativeMultiplayerMenu.Label, () =>
                 {

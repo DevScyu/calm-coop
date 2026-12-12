@@ -458,9 +458,9 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
         showPublicAddress = false;
         if (!NetworkServer.Instance.StartServer())
         {
-            NativeMultiplayerMenu.ShowError($"Couldn't start hosting. Ports {NetworkServer.BasePort} to {NetworkServer.BasePort + NetworkServer.PortCount - 1} are all in use.");
+            NativeMultiplayerMenu.ShowError(NativeMultiplayerMenu.PortsInUse);
         }
-        SaveSettings();
+        PlayerPrefs.SetString("SRMP_Username", Globals.Username);
     }
 
     private void PortMappingGUI()
@@ -586,7 +586,7 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
         username = GUILayout.TextField(username, 30);
         GUILayout.EndHorizontal();
 
-        if (string.IsNullOrWhiteSpace(username) || !new Regex(@"^[a-zA-Z_][\w]*$").IsMatch(username))
+        if (string.IsNullOrWhiteSpace(username) || !NativeMultiplayerMenu.UsernamePattern.IsMatch(username))
         {
             GUILayout.Label("Invalid username");
         }

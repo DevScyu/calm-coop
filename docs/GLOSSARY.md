@@ -12,7 +12,7 @@
 
 **LAN game**: a host on the same home network, found automatically by discovery.
 
-**Recent host**: a host the player joined successfully before. It's remembered so they can rejoin without typing.
+**Recent host**: a host the player joined successfully before. It's remembered so they can rejoin without typing. The Multiplayer screen lists them under "Recent games".
 
 **Server code**: a short code that stands for a host, so a guest can join without knowing the host's IP address. Server codes need a server-code service, which is planned but doesn't exist yet.
 

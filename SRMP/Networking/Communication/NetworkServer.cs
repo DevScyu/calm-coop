@@ -246,7 +246,7 @@ namespace SRMultiplayer.Networking
                                 im.SenderConnection.Deny($"Version mismatch. Required version: {Globals.Version}");
                                 break;
                             }
-                            Regex rg = new Regex(@"^[a-zA-Z_][\w]*$");
+                            Regex rg = NativeMultiplayerMenu.UsernamePattern;
                             if (!rg.IsMatch(username))
                             {
                                 im.SenderConnection.Deny("Username invalid. Only A-Z, 0-9 and _ is allowed");
