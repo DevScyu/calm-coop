@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using UnityEngine;
 
 namespace SRMultiplayer.Packets
 {
@@ -25,11 +26,17 @@ namespace SRMultiplayer.Packets
             ButtWiggle,
             BoomStart,
             RadExpand,
-            Buttstomp
+            Buttstomp,
+            TargetGrab,
+            DervishSpin,
+            CrystalSpikes,
+            CrystalSpikeRing
         }
         public int ID;
         public byte Type;
         public int Count;
+        /// <summary>Where a placed effect happens, for the effects that depend on where the slime is.</summary>
+        public Vector3 Position;
 
         public PacketActorFX() { }
         public PacketActorFX(NetIncomingMessage im) { Deserialize(im); }

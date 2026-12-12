@@ -188,7 +188,7 @@ namespace SRMultiplayer
                 {
                     Out("> " + line);
                     try { Run(line.Trim().Split(' ')); }
-                    catch (Exception e) { Out("command failed: " + e.Message); }
+                    catch (Exception e) { Out("command failed: " + e); }
                 }
             }
             catch (IOException) { /* file still being written; retry next poll */ }
@@ -493,9 +493,11 @@ namespace SRMultiplayer
                         Out($"mood #{a[1]} owner={(slime.IsLocal ? "L" : "R" + slime.Owner)} hunger={slime.GetComponent<SlimeEmotions>().GetCurr(SlimeEmotions.Emotion.HUNGER):0.00} agitation={slime.GetComponent<SlimeEmotions>().GetCurr(SlimeEmotions.Emotion.AGITATION):0.00} seeking={face.seekingFood} face={face.currState} opacity={(stealth == null ? -1 : stealth.currentOpacity):0.00}->{(stealth == null ? -1 : stealth.targetOpacity):0.00} rock={body.GetBool("RockMode")} wiggle={body.GetBool("ButtWiggle")} feral={(feral == null ? "none" : feral.model.isFeral.ToString())} auras={auras}");
                         break;
                     }
-                case "effect": // effect ACTOR_ID|nearest boom|rad|stomp -> start the slime's effect as its behaviour does (the owner sends it)
+                case "effect": // effect ACTOR_ID|nearest boom|rad|stomp|spikes|dervish [off|whirlwind]|tentacle|vine TARGET_ACTOR_ID|TARGET_TYPE -> start the slime's effect as its behaviour does (the owner sends it)
                     {
-                        Func<NetworkActor, bool> hasEffect = x => a[2] == "boom" ? x.GetComponent<BoomSlimeExplode>() != null : a[2] == "rad" ? x.GetComponent<RadSlimeExpand>() != null : x.GetComponent<FeralSlimeButtstomp>() != null;
+                        Func<NetworkActor, bool> hasEffect = x => a[2] == "boom" ? x.GetComponent<BoomSlimeExplode>() != null : a[2] == "rad" ? x.GetComponent<RadSlimeExpand>() != null
+                            : a[2] == "spikes" ? x.GetComponent<CrystalSlimeLaunch>() != null : a[2] == "dervish" ? x.GetComponent<DervishSlimeSpin>() != null
+                            : a[2] == "tentacle" ? x.GetComponentInChildren<TentacleGrapple>() != null : a[2] == "vine" ? x.GetComponentInChildren<GroundVine>() != null : x.GetComponent<FeralSlimeButtstomp>() != null;
                         var slime = a[1] == "nearest"
                             ? UnityEngine.Object.FindObjectsOfType<NetworkActor>().Where(hasEffect).OrderBy(x => (x.transform.position - scene.Player.transform.position).sqrMagnitude).First()
                             : Globals.Actors[int.Parse(a[1])];
@@ -504,15 +506,66 @@ namespace SRMultiplayer
                             case "boom": slime.GetComponent<BoomSlimeExplode>().Selected(); break;
                             case "rad": slime.GetComponent<RadSlimeExpand>().Selected(); break;
                             case "stomp": slime.GetComponent<FeralSlimeButtstomp>().StompingAction(); break;
+                            case "spikes": var crystal = slime.GetComponent<CrystalSlimeLaunch>(); crystal.StartCoroutine(crystal.CreateSpikes()); break;
+                            case "dervish":
+                                var dervish = slime.GetComponent<DervishSlimeSpin>();
+                                if (a.Length > 3 && a[3] == "off") dervish.Deselected();
+                                else
+                                {
+                                    if (a.Length > 3 && a[3] == "whirlwind") dervish.emotions.Adjust(SlimeEmotions.Emotion.AGITATION, 1f);
+                                    dervish.Selected();
+                                }
+                                break;
+                            case "tentacle":
+                            case "vine":
+                                var target = (int.TryParse(a[3], out var targetId) ? Globals.Actors[targetId] : UnityEngine.Object.FindObjectsOfType<NetworkActor>()
+                                    .Where(x => x.GetComponent<Identifiable>().id.ToString() == a[3]).OrderBy(x => (x.transform.position - slime.transform.position).sqrMagnitude).First()).gameObject;
+                                if (a[2] == "vine")
+                                {
+                                    var vine = slime.GetComponentInChildren<GroundVine>();
+                                    vine.target = target;
+                                    vine.Selected();
+                                    Out($"effect vine phase={vine.phase} target #{target.GetComponent<NetworkActor>().ID}");
+                                }
+                                else
+                                {
+                                    var grapple = slime.GetComponentInChildren<TentacleGrapple>();
+                                    grapple.target = target;
+                                    grapple.Selected();
+                                    Out($"effect tentacle grappling={grapple.grappling} target #{target.GetComponent<NetworkActor>().ID}");
+                                }
+                                break;
                         }
                         Out($"effect #{slime.ID} {a[2]} owner={(slime.IsLocal ? "L" : "R" + slime.Owner)}");
                         break;
                     }
-                case "forge": // forge ACTOR_ID boom|rad|stomp -> send the effect's packet for an actor whether or not this game owns it
+                case "forge": // forge ACTOR_ID boom|rad|stomp|grab TARGET_ACTOR_ID -> send the effect's packet for an actor whether or not this game owns it
                     {
-                        var type = a[2] == "boom" ? PacketActorFX.FXType.BoomStart : a[2] == "rad" ? PacketActorFX.FXType.RadExpand : PacketActorFX.FXType.Buttstomp;
-                        new PacketActorFX() { ID = int.Parse(a[1]), Type = (byte)type, Count = 1 }.Send();
+                        var type = a[2] == "boom" ? PacketActorFX.FXType.BoomStart : a[2] == "rad" ? PacketActorFX.FXType.RadExpand : a[2] == "grab" ? PacketActorFX.FXType.TargetGrab : PacketActorFX.FXType.Buttstomp;
+                        new PacketActorFX() { ID = int.Parse(a[1]), Type = (byte)type, Count = a[2] == "grab" ? int.Parse(a[3]) : 1 }.Send();
                         Out($"forge #{a[1]} {a[2]}");
+                        break;
+                    }
+                case "prefabs": // prefabs COMPONENT_TYPE_NAME -> the ids whose prefab has that component
+                    {
+                        var lookup = SRSingleton<GameContext>.Instance.LookupDirector;
+                        var found = Enum.GetValues(typeof(Identifiable.Id)).Cast<Identifiable.Id>().Where(id => { var prefab = lookup.GetPrefab(id); return prefab != null && prefab.GetComponentsInChildren<MonoBehaviour>(true).Any(m => m != null && m.GetType().Name == a[1]); });
+                        Out($"prefabs {a[1]}: {string.Join(" ", found.Select(id => id.ToString()))}");
+                        break;
+                    }
+                case "scan": // scan [radius] -> crystal spikes, tentacles and whirlwind catches near the player
+                    {
+                        float r = a.Length > 1 ? float.Parse(a[1]) : 40f;
+                        var p = scene.Player.transform.position;
+                        Func<Component, string> at = c => $"({c.transform.position.x:0.00} {c.transform.position.y:0.00} {c.transform.position.z:0.00})";
+                        foreach (var s in UnityEngine.Object.FindObjectsOfType<CrystalSpikesLifecycle>().Where(x => (x.transform.position - p).magnitude <= r))
+                            Out($"scan spike {s.name} at {at(s)}");
+                        foreach (var h in UnityEngine.Object.FindObjectsOfType<TentacleHook>())
+                            Out($"scan tentacle target={(h.target == null ? "-" : h.target.GetComponent<NetworkActor>()?.ID.ToString())} targetOwner={(h.target == null ? "-" : h.target.GetComponent<NetworkActor>()?.Owner.ToString())} maxDistance={(h.parentJoint == null ? -1 : h.parentJoint.maxDistance):0.00} paused={h.pauseRetract} snapping={h.snapping}");
+                        foreach (var g in UnityEngine.Object.FindObjectsOfType<GroundVine>().Where(x => x.phase != GroundVine.Phase.IDLE))
+                            Out($"scan vine phase={g.phase} target={(g.target == null ? "-" : g.target.GetComponent<NetworkActor>()?.ID.ToString())} targetOwner={(g.target == null ? "-" : g.target.GetComponent<NetworkActor>()?.Owner.ToString())} targetAt={(g.target == null ? "-" : g.target.transform.position.ToString("0.00"))}");
+                        foreach (var v in UnityEngine.Object.FindObjectsOfType<ActorVortexer>())
+                            Out($"scan vortexer {v.name} at {at(v)} caught={string.Join(",", v.actors.Select(x => x.gameObject == null ? "-" : x.gameObject.GetComponent<NetworkActor>()?.ID.ToString()))}");
                         break;
                     }
                 case "vitals": // vitals [ACTOR_ID] -> the player's health, rads and position, and the actor's position and rad aura scales

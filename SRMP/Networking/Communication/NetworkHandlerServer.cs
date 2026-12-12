@@ -1312,7 +1312,8 @@ namespace SRMultiplayer.Networking
         private static void OnActorFX(PacketActorFX packet, NetworkPlayer player)
         {
             bool known = Globals.Actors.TryGetValue(packet.ID, out NetworkActor netActor);
-            if (NetworkActorFX.HurtsPlayers((PacketActorFX.FXType)packet.Type) && !(known && netActor.Owner == player.ID)) return;
+            if (NetworkActorFX.OwnerOnly((PacketActorFX.FXType)packet.Type) && !(known && netActor.Owner == player.ID)) return;
+            if (known && !NetworkActorFX.InReach(netActor, packet)) return;
             if (known) NetworkActorFX.Apply(netActor, packet);
             packet.SendToAllExcept(player);
         }

@@ -13,7 +13,9 @@ namespace SRMultiplayer.Patches
     /// </summary>
     static class SlimeMoods
     {
-        internal static void Send(Component slime, PacketActorFX.FXType type, bool on)
+        internal static void Send(Component slime, PacketActorFX.FXType type, bool on) => Send(slime, type, on ? 1 : 0);
+
+        internal static void Send(Component slime, PacketActorFX.FXType type, int count, Vector3 position = default)
         {
             if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
 
@@ -24,7 +26,8 @@ namespace SRMultiplayer.Patches
             {
                 ID = netActor.ID,
                 Type = (byte)type,
-                Count = on ? 1 : 0
+                Count = count,
+                Position = position
             }.Send();
         }
     }
@@ -53,13 +56,6 @@ namespace SRMultiplayer.Patches
     class RockSlimeRoll_Deselected
     {
         static void Postfix(RockSlimeRoll __instance) => SlimeMoods.Send(__instance, PacketActorFX.FXType.RockMode, false);
-    }
-
-    /// <summary>The crystal slime sets rock mode where the coroutine starts, once its prep time is up.</summary>
-    [HarmonyPatch(typeof(CrystalSlimeLaunch), "CreateSpikes", new Type[0])]
-    class CrystalSlimeLaunch_CreateSpikes
-    {
-        static void Postfix(CrystalSlimeLaunch __instance) => SlimeMoods.Send(__instance, PacketActorFX.FXType.RockMode, true);
     }
 
     [HarmonyPatch(typeof(CrystalSlimeLaunch), "Deselected")]
