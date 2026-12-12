@@ -13,7 +13,9 @@ namespace SRMultiplayer.Debugging
     /// player that another player owns: the highest drawn speed (distance moved in a frame / Time.unscaledDeltaTime,
     /// the same clock playback advances by), the most times one actor's position was written in a single frame
     /// (playback writes once, so this stays 1), and how many actor position packets arrived
-    /// after a newer one (by Lidgren's own sequence number).
+    /// after a newer one (by Lidgren's own sequence number). A second line gives the highest drawn speed of any drone and
+    /// the highest turn rate of any gadget turret on this game (so a jump when the region owner changes shows too),
+    /// and how fast the busiest turret site's packets came in while it turned. A drone that moves more than 0.5 m in one frame is logged as a jump.
     /// </summary>
     public static class ActorProbe
     {
@@ -24,6 +26,13 @@ namespace SRMultiplayer.Debugging
         private static readonly Dictionary<int, int> m_UpdatesInFrame = new Dictionary<int, int>();
         private static readonly HashSet<int> m_ActorsWithBursts = new HashSet<int>();
         private static readonly Dictionary<NetConnection, int> m_NewestSequence = new Dictionary<NetConnection, int>();
+        private static readonly Dictionary<NetworkDrone, Vector3> m_DrawnDrones = new Dictionary<NetworkDrone, Vector3>();
+        private static readonly Dictionary<Transform, Quaternion> m_DrawnTurrets = new Dictionary<Transform, Quaternion>();
+        private static readonly Dictionary<string, int> m_TurretPackets = new Dictionary<string, int>();
+        private static readonly Dictionary<string, float> m_FirstTurretPacket = new Dictionary<string, float>();
+        private static readonly Dictionary<string, float> m_LastTurretPacket = new Dictionary<string, float>();
+        private static float m_MaxDroneSpeed, m_MaxTurretTurn;
+        private static string m_FastestDroneOwner = "-";
         private static float m_MaxSpeed;
         private static NetworkActor m_Fastest;
         private static int m_MaxUpdates, m_MaxUpdatesId, m_Packets, m_OutOfOrder;
@@ -41,7 +50,19 @@ namespace SRMultiplayer.Debugging
 
         public static void Received(PacketType type, NetIncomingMessage im)
         {
-            if (!m_On || type != PacketType.ActorPosition) return;
+            if (!m_On) return;
+            if (type == PacketType.GadgetTurrets)
+            {
+                var at = im.Position;
+                var id = new PacketGadgetTurrets(im).ID;
+                im.Position = at; // the handler reads the packet again
+                m_TurretPackets.TryGetValue(id, out int perSite);
+                m_TurretPackets[id] = perSite + 1;
+                if (perSite == 0) m_FirstTurretPacket[id] = Time.realtimeSinceStartup;
+                m_LastTurretPacket[id] = Time.realtimeSinceStartup;
+                return;
+            }
+            if (type != PacketType.ActorPosition) return;
             m_Packets++;
             m_TotalPackets++;
             var from = im.SenderConnection;
@@ -72,10 +93,27 @@ namespace SRMultiplayer.Debugging
             if (now >= m_NextLog)
             {
                 if (m_NextLog > 0 && m_Drawn.Count > 0) Log();
+                if (m_NextLog > 0 && (m_DrawnDrones.Count > 0 || m_DrawnTurrets.Count > 0)) LogDronesAndTurrets();
                 m_NextLog = now + 1f;
                 Track();
             }
             if (Time.unscaledDeltaTime <= 0) return;
+            foreach (var kv in m_DrawnDrones.ToList())
+            {
+                if (kv.Key == null) continue;
+                var pos = kv.Key.transform.position;
+                var droneSpeed = (pos - kv.Value).magnitude / Time.unscaledDeltaTime;
+                if ((pos - kv.Value).magnitude > 0.5f) AutoTest.Out($"actorprobe drone jumped {(pos - kv.Value).magnitude:0.00}m in one frame ({Time.unscaledDeltaTime * 1000:0}ms), frame {Time.frameCount}, owner {(kv.Key.IsLocal ? "me" : "R" + kv.Key.Region.Owner)} at {pos}");
+                if (droneSpeed > m_MaxDroneSpeed) { m_MaxDroneSpeed = droneSpeed; m_FastestDroneOwner = kv.Key.IsLocal ? "me" : "R" + kv.Key.Region.Owner; }
+                m_DrawnDrones[kv.Key] = pos;
+            }
+            foreach (var kv in m_DrawnTurrets.ToList())
+            {
+                if (kv.Key == null) continue;
+                var rot = kv.Key.rotation;
+                m_MaxTurretTurn = Mathf.Max(m_MaxTurretTurn, Quaternion.Angle(rot, kv.Value) / Time.unscaledDeltaTime);
+                m_DrawnTurrets[kv.Key] = rot;
+            }
             foreach (var kv in m_Drawn.ToList())
             {
                 if (kv.Key == null) continue;
@@ -93,6 +131,14 @@ namespace SRMultiplayer.Debugging
                 .Where(x => x.Owner != 0 && !x.IsLocal && (x.transform.position - player).magnitude <= m_Radius).ToList();
             foreach (var gone in m_Drawn.Keys.Except(near).ToList()) m_Drawn.Remove(gone);
             foreach (var added in near.Except(m_Drawn.Keys)) m_Drawn[added] = added.transform.position;
+
+            var drones = Object.FindObjectsOfType<NetworkDrone>().ToList();
+            foreach (var gone in m_DrawnDrones.Keys.Except(drones).ToList()) m_DrawnDrones.Remove(gone);
+            foreach (var added in drones.Except(m_DrawnDrones.Keys)) m_DrawnDrones[added] = added.transform.position;
+
+            var turrets = Object.FindObjectsOfType<NetworkGadgetSite>().Where(s => s.Turrets != null).SelectMany(s => s.Turrets).Select(t => t.toRotate).ToList();
+            foreach (var gone in m_DrawnTurrets.Keys.Except(turrets).ToList()) m_DrawnTurrets.Remove(gone);
+            foreach (var added in turrets.Except(m_DrawnTurrets.Keys)) m_DrawnTurrets[added] = added.rotation;
         }
 
         private static void Log()
@@ -104,6 +150,17 @@ namespace SRMultiplayer.Debugging
             m_Fastest = null;
             m_MaxUpdates = m_Packets = m_OutOfOrder = 0;
             m_ActorsWithBursts.Clear();
+        }
+
+        private static void LogDronesAndTurrets()
+        {
+            var rates = m_TurretPackets.Where(kv => kv.Value >= 3).Select(kv => (kv.Value - 1) / (m_LastTurretPacket[kv.Key] - m_FirstTurretPacket[kv.Key])).ToList();
+            AutoTest.Out($"actorprobe drones={m_DrawnDrones.Count} maxDroneSpeed={m_MaxDroneSpeed:0.00}m/s (owner {m_FastestDroneOwner}) turrets={m_DrawnTurrets.Count} maxTurretTurn={m_MaxTurretTurn:0}deg/s " +
+                $"turretPackets={m_TurretPackets.Values.Sum()} turretRate={(rates.Count == 0 ? "-" : rates.Max().ToString("0.0") + "/s")}");
+            m_MaxDroneSpeed = m_MaxTurretTurn = 0;
+            m_TurretPackets.Clear();
+            m_FirstTurretPacket.Clear();
+            m_LastTurretPacket.Clear();
         }
 
         public static void NetStats()

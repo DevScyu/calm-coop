@@ -12,6 +12,8 @@ namespace SRMultiplayer.Packets
     public class PacketDronePosition : Packet
     {
         public string ID;
+        public byte Owner; // the region owner the sender believes it has; receivers drop samples from any other
+        public double SendTime; // the owner's clock in seconds
         public Vector3 Position;
         public Quaternion Rotation;
 

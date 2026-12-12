@@ -17,6 +17,8 @@ namespace SRMultiplayer.Packets
             public Quaternion Rotation;
         }
         public string ID;
+        public byte Owner; // the region owner the sender believes it has; receivers drop samples from any other
+        public double SendTime; // the owner's clock in seconds
         public List<TurretData> Turrets { get; set; }
 
         public PacketGadgetTurrets() { }

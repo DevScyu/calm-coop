@@ -337,6 +337,24 @@ namespace SRMultiplayer
                         Out("placed drone on " + a[1]);
                         break;
                     }
+                case "placeturret": // placeturret SITE_ID: a hydro turret, which turns towards tarr slimes in range
+                    {
+                        var site = scene.GameModel.AllGadgetSites()[a[1]];
+                        var prefab = SRSingleton<GameContext>.Instance.LookupDirector.GetGadgetDefinition(Gadget.Id.HYDRO_TURRET).prefab;
+                        scene.GameModel.InstantiateGadget(prefab, site);
+                        site.attached.waitForChargeupTime = 0; // skip the two game hours a new gadget spends installing
+                        if (Globals.IsMultiplayer)
+                            new Packets.PacketGadgetSpawn() { ID = a[1], Ident = (ushort)Gadget.Id.HYDRO_TURRET, Rotation = site.attached.transform.eulerAngles.y }.Send();
+                        Out("placed hydro turret on " + a[1]);
+                        break;
+                    }
+                case "turrets": // each hydro turret: its site's region owner, tarrs in range, charge-up, when it may shoot, and where it points
+                    foreach (var t in UnityEngine.Object.FindObjectsOfType<HydroTurret>())
+                    {
+                        var ns = t.GetComponentInParent<NetworkGadgetSite>();
+                        Out($"turret site={ns?.Site.id} owner={(ns == null ? "?" : ns.IsLocal ? "me" : "R" + ns.Region.Owner)} inRange={t.tracker.CurrColliders().Count} waiting={t.waiter.IsWaiting()} ready={t.timeDir.HasReached(t.nextShootTime)} yaw={t.toRotate.eulerAngles.y:0}");
+                    }
+                    break;
                 case "droneids":
                     {
                         var g = UnityEngine.Object.FindObjectsOfType<DroneGadget>().FirstOrDefault();

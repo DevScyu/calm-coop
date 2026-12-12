@@ -473,7 +473,7 @@ namespace SRMultiplayer.Networking
                     var netDrone = model.attached.transform.GetComponentInChildren<NetworkDrone>(true);
                     if (netDrone != null)
                     {
-                        netDrone.PositionRotationUpdate(packet.Position, packet.Rotation, false);
+                        netDrone.AddSample(packet.SendTime, packet.Owner, packet.Position, packet.Rotation);
                     }
                 }
             }
@@ -683,10 +683,7 @@ namespace SRMultiplayer.Networking
         {
             if (Globals.GadgetSites.TryGetValue(packet.ID, out NetworkGadgetSite netSite))
             {
-                foreach (var data in packet.Turrets)
-                {
-                    netSite.UpdateTurretRotation(data.Index, data.Rotation);
-                }
+                netSite.AddSamples(packet.SendTime, packet.Owner, packet.Turrets);
             }
         }
 

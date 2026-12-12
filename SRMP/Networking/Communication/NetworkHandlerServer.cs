@@ -400,6 +400,10 @@ namespace SRMultiplayer.Networking
 
         private static void OnDronePosition(PacketDronePosition packet, NetworkPlayer player)
         {
+            if (!Globals.GadgetSites.TryGetValue(packet.ID, out NetworkGadgetSite netSite) || netSite.Region.Owner != player.ID)
+            {
+                return; // only the region owner moves its drone
+            }
             if (SRSingleton<SceneContext>.Instance.GameModel.AllGadgetSites().TryGetValue(packet.ID, out GadgetSiteModel model))
             {
                 if (model.HasAttached())
@@ -407,7 +411,7 @@ namespace SRMultiplayer.Networking
                     var netDrone = model.attached.transform.GetComponentInChildren<NetworkDrone>(true);
                     if (netDrone != null)
                     {
-                        netDrone.PositionRotationUpdate(packet.Position, packet.Rotation, false);
+                        netDrone.AddSample(packet.SendTime, packet.Owner, packet.Position, packet.Rotation);
                     }
                 }
             }
@@ -556,14 +560,11 @@ namespace SRMultiplayer.Networking
 
         private static void OnGadgetTurrets(PacketGadgetTurrets packet, NetworkPlayer player)
         {
-            if (Globals.GadgetSites.TryGetValue(packet.ID, out NetworkGadgetSite netSite))
+            if (Globals.GadgetSites.TryGetValue(packet.ID, out NetworkGadgetSite netSite) && netSite.Region.Owner == player.ID) // only the region owner turns its turrets
             {
-                foreach (var data in packet.Turrets)
-                {
-                    netSite.UpdateTurretRotation(data.Index, data.Rotation);
-                }
+                netSite.AddSamples(packet.SendTime, packet.Owner, packet.Turrets);
+                packet.SendToAllExcept(player, NetDeliveryMethod.Unreliable);
             }
-            packet.SendToAllExcept(player, NetDeliveryMethod.Unreliable);
         }
 
         private static void OnGadgetExtractorUpdate(PacketGadgetExtractorUpdate packet, NetworkPlayer player)

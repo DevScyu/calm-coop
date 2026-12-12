@@ -18,18 +18,15 @@ namespace SRMultiplayer.Networking
 
         private RegionMember m_RegionMember;
         private float m_MovementUpdateTimer;
-        private Vector3 m_ActualPosition;
-        private Vector3 m_LatestPosition;
-        private Vector3 m_PreviousPosition;
-        private Quaternion m_ActualRotation;
-        private Quaternion m_LatestRotation;
-        private Quaternion m_PreviousRotation;
-        private float m_LatestPositionTime;
-        private float m_InterpolationPeriod = 0.1f;
+        private Vector3 m_LastSentPosition;
+        private Quaternion m_LastSentRotation;
+        private readonly PlaybackBuffer m_Playback = new PlaybackBuffer();
+        private byte m_PlaybackOwner; // the region owner whose clock the buffer holds
 
         private void Awake()
         {
             m_RegionMember = GetComponent<RegionMember>();
+            m_MovementUpdateTimer = UnityEngine.Random.Range(0f, PlaybackBuffer.SendInterval); // so drones don't all send in the same frame
         }
 
         private void OnDestroy()
@@ -46,37 +43,40 @@ namespace SRMultiplayer.Networking
         {
             Region.OnBecameOwner += OnBecameOwner;
 
-            m_LatestPosition = transform.position;
-            m_LatestPositionTime = Time.time + m_InterpolationPeriod;
-            m_PreviousPosition = m_LatestPosition;
-            m_ActualPosition = m_LatestPosition;
-            m_LatestRotation = transform.rotation;
-            m_PreviousRotation = m_LatestRotation;
-            m_ActualRotation = m_LatestRotation;
+            RestartPlayback();
+        }
+
+        private void RestartPlayback()
+        {
+            m_PlaybackOwner = Region.Owner;
+            m_Playback.Restart(transform.position, transform.rotation);
+            m_LastSentPosition = transform.position;
+            m_LastSentRotation = transform.rotation;
         }
 
         private void Update()
         {
+            if (m_PlaybackOwner != Region.Owner)
+            {
+                RestartPlayback(); // another clock now
+            }
             if (IsLocal)
             {
                 if (Drone?.droneModel?.siteId == null) return; // still being set up; nothing to announce yet
                 m_MovementUpdateTimer -= Time.deltaTime;
                 if (m_MovementUpdateTimer <= 0)
                 {
-                    if (Vector3.Distance(m_ActualPosition, transform.position) > 0.1f || Vector3.Distance(m_ActualRotation.eulerAngles, transform.eulerAngles) > 0.1f)
+                    m_MovementUpdateTimer = Mathf.Max(m_MovementUpdateTimer + PlaybackBuffer.SendInterval, 0f); // keeps step instead of resetting; a hitch doesn't queue up sends
+                    if (Vector3.Distance(m_LastSentPosition, transform.position) > 0.1f || Vector3.Distance(m_LastSentRotation.eulerAngles, transform.eulerAngles) > 0.1f)
                     {
-                        m_LatestPosition = transform.position;
-                        m_LatestPositionTime = Time.time + m_InterpolationPeriod;
-                        m_PreviousPosition = m_LatestPosition;
-                        m_ActualPosition = m_LatestPosition;
-                        m_LatestRotation = transform.rotation;
-                        m_PreviousRotation = m_LatestRotation;
-                        m_ActualRotation = m_LatestRotation;
+                        m_LastSentPosition = transform.position;
+                        m_LastSentRotation = transform.rotation;
 
-                        m_MovementUpdateTimer = 0.1f;
                         new PacketDronePosition()
                         {
                             ID = Drone.droneModel.siteId,
+                            Owner = Region.Owner,
+                            SendTime = PlaybackBuffer.OwnerClock,
                             Position = transform.position,
                             Rotation = transform.rotation
                         }.Send(Lidgren.Network.NetDeliveryMethod.Unreliable);
@@ -85,48 +85,28 @@ namespace SRMultiplayer.Networking
             }
             else
             {
-                float t = 1.0f - ((m_LatestPositionTime - Time.time) / m_InterpolationPeriod);
-                m_ActualPosition = Vector3.Lerp(m_PreviousPosition, m_LatestPosition, t);
-                transform.position = m_ActualPosition;
-
-                m_ActualRotation = Quaternion.Slerp(m_PreviousRotation, m_LatestRotation, t);
-                transform.rotation = m_ActualRotation;
+                m_Playback.Draw(Time.unscaledDeltaTime, out var position, out var rotation);
+                transform.position = position;
+                transform.rotation = rotation;
             }
         }
 
-        public void PositionRotationUpdate(Vector3 pos, Quaternion rot, bool immediate)
+        /// <summary>Adds a position the region owner sent, stamped with the owner's clock and the owner ID it believed it had.</summary>
+        public void AddSample(double sendTime, byte owner, Vector3 position, Quaternion rotation)
         {
-            if (Vector3.Distance(pos, m_ActualPosition) > 10f) // Teleport detection
+            if (owner != Region.Owner)
             {
-                immediate = true;
+                return;
             }
-            if (!immediate)
+            if (m_PlaybackOwner != owner)
             {
-                m_LatestPosition = pos;
-                m_LatestPositionTime = Time.time + m_InterpolationPeriod;
-                m_PreviousPosition = m_ActualPosition;
-
-                m_LatestRotation = rot;
-                m_PreviousRotation = m_ActualRotation;
+                RestartPlayback(); // the owner changed since the last frame; its clock is new
             }
-            else
-            {
-                m_LatestPosition = pos;
-                m_LatestPositionTime = Time.time + m_InterpolationPeriod;
-                m_PreviousPosition = pos;
-                m_ActualPosition = pos;
-                transform.position = m_ActualPosition;
-
-                m_PreviousRotation = rot;
-                m_LatestRotation = rot;
-                m_ActualRotation = rot;
-                transform.rotation = rot;
-            }
-
             if (m_RegionMember != null && m_RegionMember.hibernating)
             {
                 m_RegionMember.UpdateRegionMembership(true);
             }
+            m_Playback.Add(sendTime, position, rotation, transform.position);
         }
     }
 }
