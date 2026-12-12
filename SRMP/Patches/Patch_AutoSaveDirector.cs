@@ -31,7 +31,8 @@ namespace SRMultiplayer.Patches
             {
                 foreach(var player in Globals.Players.Values)
                 {
-                    if(player.UUID != null && player.UUID != Guid.Empty)
+                    // A guest still loading hasn't had their stored vacpack read yet, so saving them would wipe it.
+                    if(player.HasLoaded && player.UUID != Guid.Empty)
                     {
                         player.Save();
                     }
