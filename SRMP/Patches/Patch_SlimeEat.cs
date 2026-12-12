@@ -106,7 +106,7 @@ namespace SRMultiplayer.Patches
             }
 
             var netActor = __instance.GetComponent<NetworkActor>();
-            if (netActor != null && netActor.IsLocal)
+            if (netActor != null && SlimeEatAuthority.MaySimulate(__instance))
             {
                 if (!immediateMode)
                 {
@@ -129,7 +129,7 @@ namespace SRMultiplayer.Patches
             if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
 
             var netActor = __instance.GetComponent<NetworkActor>();
-            if (netActor != null && netActor.IsLocal)
+            if (netActor != null && SlimeEatAuthority.MaySimulate(__instance))
             {
                 if (!immediateMode)
                 {

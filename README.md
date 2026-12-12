@@ -39,6 +39,7 @@
 Some of what's different from SRMP 1525:
 
 * The host's world stays intact when a guest quits, and slimes make plorts when the other player feeds them.
+* Both players see a slime eat, with the bite, the chomp face and the chomp and plort sounds.
 * Drones no longer stall or freeze.
 * Guests keep their vacpack: the host's save remembers it, so it's there when they rejoin.
 * The host's save is backed up when hosting starts and every 10 minutes.

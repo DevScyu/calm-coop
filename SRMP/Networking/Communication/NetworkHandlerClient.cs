@@ -1562,42 +1562,7 @@ namespace SRMultiplayer.Networking
         #region Actors
         private static void OnActorFX(PacketActorFX packet)
         {
-            if (Globals.Actors.TryGetValue(packet.ID, out NetworkActor netActor))
-            {
-                var type = (PacketActorFX.FXType)packet.Type;
-                var slimeEat = netActor.GetComponentInChildren<SlimeEat>();
-                if (slimeEat != null)
-                {
-                    if (type == PacketActorFX.FXType.SlimeEatFavoriteFX)
-                    {
-                        SRBehaviour.SpawnAndPlayFX(slimeEat.EatFavoriteFX, slimeEat.transform.position, slimeEat.transform.rotation);
-                    }
-                    else if (type == PacketActorFX.FXType.SlimeEatFX)
-                    {
-                        SRBehaviour.SpawnAndPlayFX(slimeEat.EatFX, slimeEat.transform.position, slimeEat.transform.rotation);
-                    }
-                    else if (type == PacketActorFX.FXType.SlimeTransformFX)
-                    {
-                        SRBehaviour.SpawnAndPlayFX(slimeEat.TransformFX, slimeEat.transform.position, slimeEat.transform.rotation);
-                    }
-                    else if (type == PacketActorFX.FXType.SlimeProduceFX)
-                    {
-                        if (slimeEat.ProduceFX != null)
-                        {
-                            RecolorSlimeMaterial[] componentsInChildren = SRBehaviour.SpawnAndPlayFX(slimeEat.ProduceFX, slimeEat.transform.TransformPoint(SlimeEat.LOCAL_PRODUCE_LOC), slimeEat.transform.rotation).GetComponentsInChildren<RecolorSlimeMaterial>();
-                            if (componentsInChildren != null && componentsInChildren.Length != 0)
-                            {
-                                SlimeAppearance.Palette appearancePalette = slimeEat.appearanceApplicator.GetAppearancePalette();
-                                RecolorSlimeMaterial[] array = componentsInChildren;
-                                for (int j = 0; j < array.Length; j++)
-                                {
-                                    array[j].SetColors(appearancePalette.Top, appearancePalette.Middle, appearancePalette.Bottom);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            if (Globals.Actors.TryGetValue(packet.ID, out NetworkActor netActor)) NetworkActorFX.Apply(netActor, packet);
         }
 
         private static void OnActorFeral(PacketActorFeral packet)

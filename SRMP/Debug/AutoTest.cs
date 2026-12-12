@@ -431,6 +431,19 @@ namespace SRMultiplayer
                     Debugging.ActorProbe.NetStats();
                     break;
 #endif
+                case "face": // face ACTOR_ID [TRIGGER] -> raise a face trigger on the actor (as being shot or scared does), then show its face and body flags
+                    {
+                        var slime = Globals.Actors[int.Parse(a[1])];
+                        var face = slime.GetComponent<SlimeFaceAnimator>();
+                        if (a.Length > 2) face.SetTrigger(a[2]);
+                        var chomper = slime.GetComponent<Chomper>();
+                        var eat = slime.GetComponent<SlimeEat>();
+                        Out($"face #{a[1]} owner={(slime.IsLocal ? "L" : "R" + slime.Owner)} state={face.currState} pending=[{string.Join(",", face.triggers.ToArray())}] bite={chomper.bodyAnim.GetBool(chomper.animBiteId)} quick={chomper.bodyAnim.GetBool(chomper.animQuickBiteId)} digesting={eat.bodyAnim.GetBool(eat.animDigestingId)}");
+                        break;
+                    }
+                case "disown": // disown ACTOR_ID -> this game forgets the actor's owner (sends nothing), so the host simulates it as unowned
+                    Globals.Actors[int.Parse(a[1])].Owner = 0;
+                    break;
                 case "currency":
                     Out("currency " + scene.PlayerState.GetCurrency());
                     break;
