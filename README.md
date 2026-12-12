@@ -22,7 +22,7 @@
     <a href="https://github.com/DevScyu/calm-coop/releases/latest"><strong>Download the latest build »</strong></a>
     <br />
     <br />
-    <a href="manual.md">Manual</a>
+    <a href="https://github.com/DevScyu/calm-coop/wiki">Wiki</a>
     &middot;
     <a href="https://github.com/DevScyu/calm-coop/issues/new?labels=bug">Report Bug</a>
     &middot;
@@ -134,7 +134,7 @@ To uninstall, delete the `Mods` folder. Then, in Steam, open **Properties > Inst
 
 Progress is saved only on the host's computer.
 
-Playing over the internet needs a direct connection: forward UDP port 16500 on the host's router, or use a virtual LAN such as Tailscale, ZeroTier or Hamachi. Server codes don't work. They relied on Saty's server-code service, which is offline. The [manual](manual.md) explains port forwarding and VPNs.
+Playing over the internet needs a direct connection: forward UDP port 16500 on the host's router, or use a virtual LAN such as Tailscale, ZeroTier or Hamachi. Server codes don't work. They relied on Saty's server-code service, which is offline. The wiki page [Playing over the internet](https://github.com/DevScyu/calm-coop/wiki/Playing-over-the-internet) explains port forwarding and virtual LANs.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -232,7 +232,7 @@ SRMP community: [Saty's Discord](https://discord.gg/Qp8SmuQ)
 
 * [Saty](https://github.com/SatyPardus) for creating SRMP
 * Upstream contributors: [Twirlbug](https://github.com/Twirlbug), [Zervó](https://github.com/ZervoZadachin), [AureumApes](https://github.com/aureumapes), [Arturs Ziborovs](https://github.com/DrParanoia) and everyone in the SRMP Discord
-* The authors of the [SRMP manual](manual.md)
+* Zervó and the other authors of the SRMP manual, which the [wiki](https://github.com/DevScyu/calm-coop/wiki) is adapted from
 * [Best-README-Template](https://github.com/othneildrew/Best-README-Template)
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
