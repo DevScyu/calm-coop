@@ -14,6 +14,7 @@
     <NoWarn>CS0618;CS0649;CS0169;CS0414;CS0067;CS0168;CS0219;CS0162;CS1998</NoWarn>
     <GameDir Condition="'$(GameDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Slime Rancher</GameDir>
     <Managed>$(GameDir)\SlimeRancher_Data\Managed</Managed>
+    <PristineManaged Condition="'$(PristineManaged)' == ''">..\..\backups\sr1-20261211-184136\Managed-pristine</PristineManaged>
   </PropertyGroup>
 
   <ItemGroup>
@@ -41,6 +42,6 @@
     <Reference Include="UnityEngine.UI"><HintPath>$(Managed)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="$(Managed)\UnityEngine.*Module.dll" Exclude="$(Managed)\UnityEngine.CoreModule.dll"><Private>false</Private></Reference>
     <!-- Always compile against the vanilla CoreModule from our backup, not whichever one is installed. -->
-    <Reference Include="UnityEngine.CoreModule"><HintPath>..\..\backups\sr1-20261211-184136\Managed-pristine\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(PristineManaged)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 </Project>
