@@ -259,7 +259,7 @@ namespace SRMultiplayer
             else if (m_Page == Page.Name) NamePage();
             else NotHostingPage();
             // Both players need the same build; this is where they compare it.
-            if (m_Page == Page.Home) Text("SRMP v" + Globals.Version);
+            if (m_Page == Page.Home) Text("calm-coop " + Globals.Version);
 
             LinkPage();
             var keep = selectedName == null ? null : m_Column.GetComponentsInChildren<Selectable>().FirstOrDefault(s => s.name == selectedName);

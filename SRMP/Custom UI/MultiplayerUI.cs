@@ -145,15 +145,15 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
             {
                 case 0: //collapsed
                     windowRect.height = 50;
-                    windowRect = GUILayout.Window(1, windowRect, ClosedWindow, "SRMP v" + Globals.Version);
+                    windowRect = GUILayout.Window(1, windowRect, ClosedWindow, "calm-coop " + Globals.Version);
                     break;
                 case 1: //minimized
                     windowRect.height = 100;
-                    windowRect = GUILayout.Window(1, windowRect, MiniWindow, "SRMP v" + Globals.Version);
+                    windowRect = GUILayout.Window(1, windowRect, MiniWindow, "calm-coop " + Globals.Version);
                     break;
                 case 2: //open
                     windowRect.height = 500;
-                    windowRect = GUILayout.Window(1, windowRect, MultiplayerWindow, "SRMP v" + Globals.Version);
+                    windowRect = GUILayout.Window(1, windowRect, MultiplayerWindow, "calm-coop " + Globals.Version);
                     break;
             }
 

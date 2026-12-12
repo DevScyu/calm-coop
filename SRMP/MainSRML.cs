@@ -83,7 +83,7 @@ namespace SRMultiplayer
             GameObject.DontDestroyOnLoad(m_GameObject);
 
             //get current mod version
-            Globals.Version = Assembly.GetExecutingAssembly().GetName().Version.Revision;
+            Globals.Version = Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
 
             //mark the mod as a background task
             Application.runInBackground = true;

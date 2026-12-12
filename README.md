@@ -64,8 +64,6 @@ The full list is on the wiki: [Changes from SRMP 1525](https://github.com/DevScy
 
 Both players need the same release. Progress is saved only on the host's computer.
 
-Build 15251, the latest release, doesn't have the Multiplayer button yet. It shows a grey SRMP window on the main menu instead; [Hosting and joining](https://github.com/DevScyu/calm-coop/wiki/Hosting-and-joining) covers both.
-
 calm-coop doesn't use a mod loader. Don't install it alongside SRML yet.
 
 ## Guides

@@ -68,7 +68,7 @@ namespace SRMultiplayer
             GameObject.DontDestroyOnLoad(m_GameObject);
 
             //get current mod version
-            Globals.Version = Assembly.GetExecutingAssembly().GetName().Version.Revision;
+            Globals.Version = Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
 
             //initialize harmony and init the patches
             var harmony = new Harmony("saty.mod.srmp");
