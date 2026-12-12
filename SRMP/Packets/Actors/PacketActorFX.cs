@@ -18,7 +18,11 @@ namespace SRMultiplayer.Packets
             SlimeProduceFX,
             FaceTrigger,
             SlimeBite,
-            SlimeQuickBite
+            SlimeQuickBite,
+            SeekingFood,
+            Stealth,
+            RockMode,
+            ButtWiggle
         }
         public int ID;
         public byte Type;

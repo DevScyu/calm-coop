@@ -18,6 +18,9 @@ namespace SRMultiplayer.Networking
             "triggerMinorWince", "triggerSneeze", "triggerWince"
         };
 
+        static readonly int RockModeId = Animator.StringToHash("RockMode");
+        static readonly int ButtWiggleId = Animator.StringToHash("ButtWiggle");
+
         // The bite clip clears the flag itself when it carries a DisableBiteModel event; this covers clips that don't.
         const float BiteFallbackClear = 1.5f;
         // Digesting normally ends with the produce effect; this covers an eat that produces nothing (2 s digest delay).
@@ -33,6 +36,26 @@ namespace SRMultiplayer.Networking
                 var face = netActor.GetComponentInChildren<SlimeFaceAnimator>();
                 if (face != null && packet.Count >= 0 && packet.Count < FaceTriggers.Length) face.SetTrigger(FaceTriggers[packet.Count]);
                 return;
+            }
+
+            bool on = packet.Count != 0;
+            switch (type)
+            {
+                case PacketActorFX.FXType.SeekingFood:
+                    netActor.GetComponentInChildren<SlimeFaceAnimator>()?.SetSeekingFood(on);
+                    return;
+                case PacketActorFX.FXType.Stealth:
+                    var stealth = netActor.GetComponentInChildren<SlimeStealth>();
+                    if (stealth == null) return;
+                    stealth.SetStealth(on);
+                    if (AutoTest.Active) SRMP.Log($"cue {(on ? "cloak" : "decloak")} playing={stealth.slimeAudio.source != null && stealth.slimeAudio.source.IsPlaying}", "ACTORFX");
+                    return;
+                case PacketActorFX.FXType.RockMode:
+                    netActor.GetComponentInChildren<Animator>()?.SetBool(RockModeId, on);
+                    return;
+                case PacketActorFX.FXType.ButtWiggle:
+                    netActor.GetComponentInChildren<Animator>()?.SetBool(ButtWiggleId, on);
+                    return;
             }
 
             if (type == PacketActorFX.FXType.SlimeBite || type == PacketActorFX.FXType.SlimeQuickBite)
@@ -72,6 +95,32 @@ namespace SRMultiplayer.Networking
                 }
                 PlayCue(audio, audio.slimeSounds.plortCue);
                 slimeEat.bodyAnim.SetBool(slimeEat.animDigestingId, false);
+            }
+        }
+
+        /// <summary>
+        /// Ends the lasting states a slime was left in. When an owner quits or crashes mid-behaviour nobody ends them:
+        /// the other games only ever applied them, so no behaviour is selected there to deselect.
+        /// </summary>
+        internal static void ClearMoods(NetworkActor netActor)
+        {
+            var face = netActor.GetComponentInChildren<SlimeFaceAnimator>();
+            if (face != null && face.seekingFood) face.SetSeekingFood(false);
+
+            var stealth = netActor.GetComponentInChildren<SlimeStealth>();
+            if (stealth != null && stealth.targetOpacity < 1f) stealth.SetStealth(false);
+
+            var body = netActor.GetComponentInChildren<Animator>();
+            if (body == null) return;
+            ClearFlag(body, RockModeId);
+            ClearFlag(body, ButtWiggleId);
+        }
+
+        static void ClearFlag(Animator animator, int flag)
+        {
+            foreach (var parameter in animator.parameters)
+            {
+                if (parameter.nameHash == flag && animator.GetBool(flag)) animator.SetBool(flag, false);
             }
         }
 

@@ -194,6 +194,7 @@ namespace SRMultiplayer.Networking
 
         public void SetOwnership(byte id)
         {
+            if (id != Owner) NetworkActorFX.ClearMoods(this);
             Owner = id;
 
             if (Owner != Globals.LocalID)

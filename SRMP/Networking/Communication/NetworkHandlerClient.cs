@@ -1574,11 +1574,11 @@ namespace SRMultiplayer.Networking
                 {
                     if (packet.Feral)
                     {
-                        slimeFeral.MakeFeral();
+                        slimeFeral.SetFeral();
                     }
                     else
                     {
-                        slimeFeral.MakeNotFeral(packet.Deagitate);
+                        slimeFeral.ClearFeral(packet.Deagitate);
                     }
                 }
             }

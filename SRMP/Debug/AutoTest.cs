@@ -198,6 +198,12 @@ namespace SRMultiplayer
 
         private static Identifiable.Id Id(string s) => (Identifiable.Id)Enum.Parse(typeof(Identifiable.Id), s.ToUpper());
 
+        private static void SetEmotion(NetworkActor slime, SlimeEmotions.Emotion emotion, bool high)
+        {
+            var emotions = slime.GetComponent<SlimeEmotions>();
+            emotions.Adjust(emotion, (high ? 0.95f : 0f) - emotions.GetCurr(emotion));
+        }
+
         private void Run(string[] a)
         {
             var scene = SRSingleton<SceneContext>.Instance;
@@ -439,6 +445,39 @@ namespace SRMultiplayer
                         var chomper = slime.GetComponent<Chomper>();
                         var eat = slime.GetComponent<SlimeEat>();
                         Out($"face #{a[1]} owner={(slime.IsLocal ? "L" : "R" + slime.Owner)} state={face.currState} pending=[{string.Join(",", face.triggers.ToArray())}] bite={chomper.bodyAnim.GetBool(chomper.animBiteId)} quick={chomper.bodyAnim.GetBool(chomper.animQuickBiteId)} digesting={eat.bodyAnim.GetBool(eat.animDigestingId)}");
+                        break;
+                    }
+                case "mood": // mood ACTOR_ID [seek|stealth|rock|wiggle|feral|hungry|agitated on|off [silent]] -> switch a slime state the way its behaviour does (the owner sends it), then show the state and body flags
+                    {
+                        var slime = Globals.Actors[int.Parse(a[1])];
+                        var face = slime.GetComponent<SlimeFaceAnimator>();
+                        var stealth = slime.GetComponent<SlimeStealth>();
+                        var feral = slime.GetComponent<SlimeFeral>();
+                        var body = slime.GetComponentInChildren<Animator>();
+                        if (a.Length > 3)
+                        {
+                            bool on = a[3] == "on";
+                            switch (a[2])
+                            {
+                                case "seek": face.SetSeekingFood(on); break;
+                                case "stealth": stealth.SetStealth(on); break;
+                                case "rock":
+                                    var roll = slime.GetComponent<RockSlimeRoll>();
+                                    if (on) roll.Selected(); else roll.Deselected();
+                                    break;
+                                case "wiggle": slime.GetComponent<StalkConsumable>().SetMode(on ? StalkConsumable.Mode.PREP : StalkConsumable.Mode.NONE); break;
+                                case "feral":
+                                    // silent: this game goes feral without telling anyone, as when both games reach it on their own
+                                    bool was = Globals.HandlePacket;
+                                    if (a.Length > 4) Globals.HandlePacket = true;
+                                    try { if (on) feral.SetFeral(); else feral.ClearFeral(); } finally { Globals.HandlePacket = was; }
+                                    break;
+                                case "hungry": SetEmotion(slime, SlimeEmotions.Emotion.HUNGER, on); break;
+                                case "agitated": SetEmotion(slime, SlimeEmotions.Emotion.AGITATION, on); break;
+                            }
+                        }
+                        int auras = feral == null || feral.auraPrefab == null ? 0 : slime.GetComponentsInChildren<Transform>(true).Count(t => t.name.StartsWith(feral.auraPrefab.name));
+                        Out($"mood #{a[1]} owner={(slime.IsLocal ? "L" : "R" + slime.Owner)} hunger={slime.GetComponent<SlimeEmotions>().GetCurr(SlimeEmotions.Emotion.HUNGER):0.00} agitation={slime.GetComponent<SlimeEmotions>().GetCurr(SlimeEmotions.Emotion.AGITATION):0.00} seeking={face.seekingFood} face={face.currState} opacity={(stealth == null ? -1 : stealth.currentOpacity):0.00}->{(stealth == null ? -1 : stealth.targetOpacity):0.00} rock={body.GetBool("RockMode")} wiggle={body.GetBool("ButtWiggle")} feral={(feral == null ? "none" : feral.model.isFeral.ToString())} auras={auras}");
                         break;
                     }
                 case "disown": // disown ACTOR_ID -> this game forgets the actor's owner (sends nothing), so the host simulates it as unowned
