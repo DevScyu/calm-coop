@@ -10,6 +10,10 @@
 
 <br />
 <div align="center">
+  <a href="https://github.com/DevScyu/calm-coop">
+    <img src="assets/logo/calm-coop-lockup.svg" alt="calm-coop logo" width="420">
+  </a>
+
   <h3 align="center">SRMP calm-coop</h3>
 
   <p align="center">
