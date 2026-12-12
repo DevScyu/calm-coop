@@ -34,7 +34,7 @@ namespace SRMultiplayer
         public static string HostSaveName;
         public static PauseState PauseState;
         public static Dictionary<string, SECTR_AudioCue> Audios = new Dictionary<string, SECTR_AudioCue>();
-        public static Dictionary<int, NetworkActor> Actors = new Dictionary<int, NetworkActor>();
+        public static ActorTable Actors = new ActorTable();
         public static Dictionary<int, NetworkRegion> Regions = new Dictionary<int, NetworkRegion>();
         public static Dictionary<string, NetworkLandplot> LandPlots = new Dictionary<string, NetworkLandplot>();
         public static Dictionary<string, GameObject> FXPrefabs = new Dictionary<string, GameObject>();

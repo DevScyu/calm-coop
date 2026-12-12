@@ -363,6 +363,7 @@ namespace SRMultiplayer.Networking
                 }
                 netRegion.RemovePlayer(this);
             }
+            Globals.Actors.RemoveDestroyed();
             foreach (var netActor in Globals.Actors.Values)
             {
                 if (netActor.Owner == ID)
