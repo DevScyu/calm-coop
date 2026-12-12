@@ -85,8 +85,7 @@ namespace SRMultiplayer.Networking
         private bool m_JetpackAudioActive;
         private Transform m_LeftHandTarget;
         private WeaponVacuum m_WeaponVacuum;
-        private float m_VacpackTimer;
-        private string m_SentVacpack;
+        private List<VacpackSlot> m_SentVacpack;
 
         public GameObject PlayerObj;
         public GameObject VacFX;
@@ -319,17 +318,13 @@ namespace SRMultiplayer.Networking
             PlayerObj.SetActive(true);
         }
 
-        // ponytail: polled once a second, so a change in the guest's last second before a crash can be lost
+        // Checked every frame, so a guest who quits right after vacuuming has already sent the change.
         private void SendVacpackIfChanged()
         {
-            m_VacpackTimer -= Time.deltaTime;
-            if (m_VacpackTimer > 0) return;
-            m_VacpackTimer = 1;
-
-            var slots = JsonConvert.SerializeObject(VacpackSlot.Capture(SRSingleton<SceneContext>.Instance.PlayerState));
-            if (slots == m_SentVacpack) return;
+            var slots = VacpackSlot.Capture(SRSingleton<SceneContext>.Instance.PlayerState);
+            if (m_SentVacpack != null && VacpackSlot.SameContents(slots, m_SentVacpack)) return;
             m_SentVacpack = slots;
-            new PacketPlayerVacpack() { Slots = slots }.Send();
+            new PacketPlayerVacpack() { Slots = JsonConvert.SerializeObject(slots) }.Send();
         }
 
         internal void Save()
@@ -359,6 +354,7 @@ namespace SRMultiplayer.Networking
                 UpdateWeaponRotation(playerSave.WeaponY);
                 CurrentRegionSet = (RegionRegistry.RegionSetId)playerSave.RegionSet;
                 Vacpack = playerSave.Vacpack;
+                // Sent before PacketPlayerLoaded on the same ordered channel: the guest applies it before it starts reporting its own vacpack.
                 if (Vacpack != null)
                 {
                     new PacketPlayerVacpack() { Slots = JsonConvert.SerializeObject(Vacpack) }.Send(this);
