@@ -398,6 +398,22 @@ namespace SRMultiplayer
                         Out("count r=" + r + ": " + string.Join(" ", groups));
                         break;
                     }
+                case "ai": // ai [radius]  -> each slime or chicken near the player: owner, current behaviour, chicken animator bools
+                    {
+                        float r = a.Length > 1 ? float.Parse(a[1]) : 40f;
+                        var p = scene.Player.transform.position;
+                        foreach (var plexer in UnityEngine.Object.FindObjectsOfType<SlimeSubbehaviourPlexer>().Where(x => (x.transform.position - p).magnitude <= r))
+                        {
+                            var na = plexer.GetComponent<NetworkActor>();
+                            var chicken = plexer.GetComponent<ChickenRandomMove>();
+                            var anim = chicken == null ? "" : $" grounded={chicken.animator.GetBool(chicken.animGroundedId)} walk={chicken.animator.GetBool(chicken.animWalkId)} peck={chicken.animator.GetBool(chicken.animPeckId)}";
+                            Out($"ai {plexer.GetComponent<Identifiable>()?.id}#{na?.ID} owner={(na == null ? "-" : na.IsLocal ? "L" : "R" + na.Owner)} behaviour={plexer.currBehavior?.GetType().Name ?? "none"} ground={plexer.IsGrounded()}{anim}");
+                        }
+                        break;
+                    }
+                case "own": // own ACTOR_ID  -> take the actor's ownership, as vacuuming it up does
+                    Globals.Actors[int.Parse(a[1])].TakeOwnership();
+                    break;
                 case "currency":
                     Out("currency " + scene.PlayerState.GetCurrency());
                     break;
