@@ -75,7 +75,9 @@ namespace SRMultiplayer.Networking
         private SECTR_AudioCue m_JetpackStartCue;
         private SECTR_AudioCue m_JetpackRunCue;
         private SECTR_AudioCue m_JetpackEndCue;
+        private const float VacDrawLag = 0.5f; // the 0.2 s playback delay plus a 10 Hz sample
         private bool m_VacAudioActive;
+        private float m_VacAudioStoppedAt = float.NegativeInfinity;
         private bool m_JetpackAudioActive;
         private Transform m_LeftHandTarget;
         private WeaponVacuum m_WeaponVacuum;
@@ -402,6 +404,9 @@ namespace SRMultiplayer.Networking
             GameObject.Instantiate(AirBurstFX, Vector3.zero, Quaternion.identity).transform.SetParent(VacTransform, false);
         }
 
+        /// <summary>Running, or stopped within <see cref="VacDrawLag"/>: the slimes it pulled are still being drawn that far behind.</summary>
+        internal bool VacActive { get { return m_VacAudioActive || Time.unscaledTime - m_VacAudioStoppedAt < VacDrawLag; } }
+
         internal void SetVacAudio(bool active)
         {
             if (active && !m_VacAudioActive)
@@ -415,6 +420,7 @@ namespace SRMultiplayer.Networking
             {
                 m_VacAudio.Cue = m_VacEndCue;
                 m_VacAudio.Play();
+                m_VacAudioStoppedAt = Time.unscaledTime;
             }
             m_VacAudioActive = active;
         }

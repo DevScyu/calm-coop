@@ -469,6 +469,9 @@ namespace SRMultiplayer
                 case "own": // own ACTOR_ID  -> take the actor's ownership, as vacuuming it up does
                     Globals.Actors[int.Parse(a[1])].TakeOwnership();
                     break;
+                case "fling": // fling ACTOR_ID vx vy vz -> set the velocity of an actor this game owns, as shooting it from the vacpack does
+                    Globals.Actors[int.Parse(a[1])].GetComponentInChildren<Rigidbody>().velocity = V(a, 2);
+                    break;
 #if DEBUG
                 case "hitch": // hitch SECONDS: freeze the main thread, like a real frame hitch
                     Out("hitch start");

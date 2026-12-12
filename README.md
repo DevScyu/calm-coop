@@ -44,6 +44,7 @@ Some of what's different from SRMP 1525:
 * Boom explosions, rad auras and feral stomps happen once, at the same moment for both players, and hurt or push whoever is near.
 * A tarr slime's tentacle and a tangle slime's vine reach for the same chicken or food on both screens. Dervish tornados and whirlwinds show for both players. Crystal spikes land in the same places and hurt whoever touches them.
 * Slimes and other things the other player owns move at the speed they really moved, and a lag spike or late packet no longer makes them jump ahead.
+* Slimes the other player owns make their jump sound when they hop, and leave a splat decal with its sound when they hit a wall or the ground hard, the same as for their owner. A very hard hit also makes the slime wince.
 * Drones and water turrets the other player owns move at the speed they really moved, and when the player who owns an area walks away, the other player takes them over without a jump.
 * The other player's character moves at the speed it really moved, and a lag spike or late packet no longer makes it jump ahead.
 * Drones no longer stall or freeze.

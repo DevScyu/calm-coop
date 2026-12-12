@@ -26,6 +26,7 @@ namespace SRMultiplayer.Networking
         private Vector3 m_LastSentPosition;
         private Quaternion m_LastSentRotation;
         private readonly PlaybackBuffer m_Playback = new PlaybackBuffer();
+        private RemoteSlimeCues m_Cues; // slimes only
         private Dictionary<SlimeEmotions.Emotion, float> m_PreviousEmotions = new Dictionary<SlimeEmotions.Emotion, float>();
 
         public Reproduce Reproduce;
@@ -41,6 +42,10 @@ namespace SRMultiplayer.Networking
             SlimeEat = GetComponent<SlimeEat>();
             ResourceCycle = GetComponent<ResourceCycle>();
             DestroyPlortAfterTime = GetComponent<DestroyPlortAfterTime>();
+            if (GetComponent<SlimeAudio>() != null)
+            {
+                m_Cues = new RemoteSlimeCues(gameObject);
+            }
 
             m_PreviousEmotions.Add(SlimeEmotions.Emotion.AGITATION, 0);
             m_PreviousEmotions.Add(SlimeEmotions.Emotion.FEAR, 0);
@@ -124,6 +129,7 @@ namespace SRMultiplayer.Networking
             m_Playback.Draw(Time.unscaledDeltaTime, out var position, out var rotation, out _);
             transform.position = position;
             transform.rotation = rotation;
+            m_Cues?.Step(position, Time.unscaledDeltaTime);
 #if DEBUG
             Debugging.ActorProbe.Sample(this);
 #endif
@@ -132,6 +138,7 @@ namespace SRMultiplayer.Networking
         private void RestartPlayback(Vector3 position, Quaternion rotation)
         {
             m_Playback.Restart(position, rotation);
+            m_Cues?.Restart();
             m_LastSentPosition = position;
             m_LastSentRotation = rotation;
         }
