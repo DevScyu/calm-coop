@@ -437,6 +437,7 @@ namespace SRMultiplayer.Networking
 
         public void SendToAll(Packet packet, NetDeliveryMethod method = NetDeliveryMethod.ReliableOrdered, int sequence = 0)
         {
+            if (m_Server == null) return; // single player before hosting: there is no one to send to
             var om = CreateMessage();
             packet.Serialize(om);
 
