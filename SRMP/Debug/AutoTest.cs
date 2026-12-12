@@ -3,7 +3,9 @@ using System;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace SRMultiplayer
 {
@@ -119,6 +121,36 @@ namespace SRMultiplayer
                 m_NextPoll = now + 0.5f;
                 PollCommands();
             }
+        }
+
+        /// <summary>
+        /// Puts the game's input module in controller mode, as a d-pad press does. If nothing was selected,
+        /// selects what the module would (InitSelected.Current) and reports it instead of acting, like a first press.
+        /// </summary>
+        private static bool PadMode()
+        {
+            if (EventSystem.current.currentInputModule is SRStandaloneInputModule module) module.lastNavigatedViaButtons = true;
+            if (EventSystem.current.currentSelectedGameObject != null) return true;
+            EventSystem.current.SetSelectedGameObject(InitSelected.Current?.gameObject);
+            Out("selected " + Path(EventSystem.current.currentSelectedGameObject?.transform));
+            return false;
+        }
+
+        private static string Path(Transform t) => t == null ? "none" : t.parent == null ? t.name : Path(t.parent) + "/" + t.name;
+
+        private static string Label(Component c)
+        {
+            var tmp = c.GetComponentInChildren<TMPro.TMP_Text>();
+            if (tmp != null) return tmp.text;
+            return c.GetComponentInChildren<Text>()?.text ?? c.name;
+        }
+
+        private static void Dump(Transform t, int level, int max)
+        {
+            var comps = t.GetComponents<Component>().Where(c => c != null && !(c is Transform)).Select(c => c.GetType().Name);
+            var tmp = t.GetComponent<TMPro.TMP_Text>();
+            Out($"tree {new string(' ', level * 2)}{t.name}{(t.gameObject.activeSelf ? "" : " (off)")} [{string.Join(",", comps)}]{(tmp != null ? " \"" + tmp.text + "\"" : "")}");
+            if (level < max) foreach (Transform c in t) Dump(c, level + 1, max);
         }
 
         private void LoadForHost()
@@ -369,6 +401,67 @@ namespace SRMultiplayer
                     SRSingleton<GameContext>.Instance.AutoSaveDirector.SaveAllNow();
                     Out("saved");
                     break;
+                case "ui": // the selected object and every visible, clickable selectable
+                    {
+                        var sel = EventSystem.current?.currentSelectedGameObject;
+                        Out("ui selected=" + (sel == null ? "none" : Path(sel.transform)));
+                        foreach (var x in UnityEngine.Object.FindObjectsOfType<Selectable>().Where(x => x.IsActive()))
+                            Out($"ui   {Label(x)} | {x.GetType().Name} interactable={x.interactable} path={Path(x.transform)}");
+                        break;
+                    }
+                case "tree": // tree main|pause|options|newgame|error|PATH [depth]: dump a menu or prefab hierarchy
+                    {
+                        int depth = a.Length > 2 ? int.Parse(a[2]) : 4;
+                        GameObject root;
+                        switch (a[1])
+                        {
+                            case "main": root = UnityEngine.Object.FindObjectOfType<MainMenuUI>()?.gameObject; break;
+                            case "pause": root = SRSingleton<PauseMenu>.Instance?.gameObject; break;
+                            case "options": root = (UnityEngine.Object.FindObjectOfType<MainMenuUI>()?.optionsUI) ?? SRSingleton<PauseMenu>.Instance?.optionsUI; break;
+                            case "newgame": root = UnityEngine.Object.FindObjectOfType<MainMenuUI>()?.newGameUI; break;
+                            case "load": root = UnityEngine.Object.FindObjectOfType<MainMenuUI>()?.loadGameUI; break;
+                            case "error": root = SRSingleton<GameContext>.Instance.UITemplates.errorDialogPrefab; break;
+                            default: root = GameObject.Find(a[1]); break;
+                        }
+                        if (root == null) { Out("tree: not found " + a[1]); break; }
+                        if (a.Length > 3) root = root.transform.Find(a[3])?.gameObject; // tree NAME DEPTH CHILD/PATH
+                        if (root == null) { Out("tree: no child " + a[3]); break; }
+                        Dump(root.transform, 0, depth);
+                        break;
+                    }
+                case "nav": // nav up|down|left|right: the move event a d-pad press sends
+                    {
+                        if (!PadMode()) break;
+                        var dir = (MoveDirection)Enum.Parse(typeof(MoveDirection), a[1], true);
+                        var ev = new AxisEventData(EventSystem.current) { moveDir = dir };
+                        ExecuteEvents.Execute(EventSystem.current.currentSelectedGameObject, ev, ExecuteEvents.moveHandler);
+                        Out("selected " + Path(EventSystem.current.currentSelectedGameObject?.transform));
+                        break;
+                    }
+                case "submit": // what A does
+                    if (!PadMode()) break;
+                    ExecuteEvents.Execute(EventSystem.current.currentSelectedGameObject, new BaseEventData(EventSystem.current), ExecuteEvents.submitHandler);
+                    break;
+                case "cancel": // what B does on a screen: BaseUI closes the top one
+                    {
+                        var top = UnityEngine.Object.FindObjectsOfType<BaseUI>().LastOrDefault(b => b.isActiveAndEnabled);
+                        Out("cancel " + (top == null ? "nothing open" : top.name));
+                        top?.OnCancelPressed();
+                        break;
+                    }
+                case "press": // press LABEL: click the visible button with that label
+                    {
+                        var label = string.Join(" ", a.Skip(1));
+                        var b = UnityEngine.Object.FindObjectsOfType<Button>().FirstOrDefault(x => x.IsActive() && Label(x) == label);
+                        if (b == null) Out("press: no button " + label); else b.onClick.Invoke();
+                        break;
+                    }
+                case "confirm": // finish the open confirm dialog, as holding its OK button does
+                    {
+                        var dialog = UnityEngine.Object.FindObjectOfType<ConfirmUI>();
+                        if (dialog == null) Out("confirm: no dialog"); else dialog.OK();
+                        break;
+                    }
                 case "pause": // open the pause menu, as pressing Esc does
                     SRSingleton<PauseMenu>.Instance.PauseGame();
                     break;
