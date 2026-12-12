@@ -64,7 +64,8 @@ namespace SRMultiplayer.Networking
         // ponytail: one-time upgrade path from 15251; delete once nobody upgrades from it
         internal static void ImportOldPlayerFile(PlayerState state, string hostSaveName)
         {
-            if (string.IsNullOrEmpty(hostSaveName) || hostSaveName.Contains("..") || hostSaveName.IndexOfAny(new[] { '/', '\\' }) >= 0) return;
+            // The name comes from the host, so it must stay a plain file name inside ModDataPath ("C:x" would leave it on Windows).
+            if (string.IsNullOrEmpty(hostSaveName) || hostSaveName.Contains("..") || hostSaveName.IndexOfAny(new[] { '/', '\\', ':' }) >= 0 || Path.IsPathRooted(hostSaveName)) return;
             var path = Path.Combine(SRMP.ModDataPath, hostSaveName + ".player");
             if (!File.Exists(path)) return;
 
