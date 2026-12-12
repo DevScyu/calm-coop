@@ -63,7 +63,7 @@
 
 ## About the project
 
-![Hosting a game from the SRMP window](screenshots/srmp-use-host.jpg)
+![Hosting from the Multiplayer screen in the pause menu](screenshots/multiplayer-hosting.jpg)
 
 [SRMP](https://github.com/SatyPardus/SlimeRancherMods) by Saty adds online multiplayer to Slime Rancher 1. Upstream SRMP has had no release since v1584 in September 2025.
 
@@ -78,6 +78,7 @@ calm-coop is a fork that carries SRMP on from version 1525. The first releases f
 * Gordos eat food that nobody owns.
 * The host's save is backed up when hosting starts and every 10 minutes, to `SRMP\Backups\<save name>\`. The last 30 copies are kept.
 * The guest's throwaway copy of the host's world is never saved, so the guest's Continue button still opens their own game.
+* Multiplayer has its own screen in the main and pause menus, built from the game's own UI and usable with a controller. Joined games are remembered under **Recent games**.
 * There's no port to type. The host uses UDP 16500, or the next free port up to 16509, and asks the router to open it through UPnP. Guests join with an IP address alone.
 
 The build number is **15251**. SRMP lets players connect only when their build numbers match, so unpatched 1525 players can't join a calm-coop game by mistake.
@@ -102,7 +103,7 @@ The build number is **15251**. SRMP lets players connect only when their build n
 ### Prerequisites
 
 * Slime Rancher 1 on Windows (tested on Steam)
-* Both players on build 15251. It shows as "SRMP v15251" at the top of the in-game SRMP window.
+* Both players on the same build. It shows as "SRMP v" and a number at the bottom of the main menu's Multiplayer screen (in build 15251, at the top of the grey SRMP window).
 
 This is the **Standalone** build. Don't install it alongside SRML; it hasn't been tested as an SRML mod.
 
@@ -112,7 +113,7 @@ This is the **Standalone** build. Don't install it alongside SRML; it hasn't bee
 2. Close Slime Rancher.
 3. In Steam, right-click Slime Rancher, then choose **Manage > Browse local files**. The folder that opens contains `SlimeRancher.exe`.
 4. Copy the `Mods` and `SlimeRancher_Data` folders from the zip into that folder, and replace files when Windows asks.
-5. Start the game. A small **SRMP v15251** window appears on the main menu. Click **Change Username** and pick a name.
+5. Start the game. The main menu has a **Multiplayer** button under **Load**. You get a name like "Rancher1234"; to pick your own, open **Multiplayer > Change name**. (Build 15251 shows a small grey SRMP window instead, with **Change Username**.)
 
 To uninstall, delete the `Mods` folder. Then, in Steam, open **Properties > Installed Files** and click **Verify integrity of game files** to restore the original game files.
 
@@ -124,18 +125,20 @@ To uninstall, delete the `Mods` folder. Then, in Steam, open **Properties > Inst
 
 **Host** (it's your world):
 
-1. Load your save as usual.
-2. Press Esc. In the SRMP window, click **Host**. Allow Slime Rancher through the Windows firewall if asked.
+1. On the main menu, open **Multiplayer > Host a game** and pick a save. Or, in a game you've loaded, press Esc and open **Multiplayer > Host this game**.
+2. Allow Slime Rancher through the Windows firewall if asked.
 
 **Guest:**
 
-1. Stay on the main menu and open the SRMP window.
-2. Under **Games in the same Network**, click **Refresh**, then click the host's game.
-3. If nothing shows up, enter the host's IP address and click **Connect**. No port is needed.
+1. On the main menu, open **Multiplayer**.
+2. Press the host's game under **Games on your network**.
+3. If it isn't listed, open **Join by IP address**, enter the host's IP address and press **Join**. No port is needed.
+
+The Multiplayer screen works with a controller, including the IP address and a keyboard for your name. The old SRMP window is hidden; F4 shows it.
 
 Progress is saved only on the host's computer.
 
-When the host's router allows UPnP, the mod opens a port on it, and friends outside the home network join with the host's public address (the host panel shows it). Otherwise, forward UDP ports 16500 to 16509 to the host, or use a virtual LAN such as Tailscale. Server codes don't work: they relied on Saty's server-code service, which is offline. The wiki page [Playing over the internet](https://github.com/DevScyu/calm-coop/wiki/Playing-over-the-internet) explains each option.
+When the host's router allows UPnP, the mod opens a port on it, and friends outside the home network join with the host's public address (the pause menu's Multiplayer screen shows it). Otherwise, forward UDP ports 16500 to 16509 to the host, or use a virtual LAN such as Tailscale. Server codes don't work: they relied on Saty's server-code service, which is offline. The wiki page [Playing over the internet](https://github.com/DevScyu/calm-coop/wiki/Playing-over-the-internet) explains each option.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -166,7 +169,7 @@ Debug builds include a test harness (`SRMP/Debug/AutoTest.cs`) that lets one PC 
 | `-srmp-user NAME` | Username for this run (not saved) |
 | `-srmp-host PORT\|auto` / `-srmp-save GAME` | Load a save from the main menu and host it (`auto` picks the first free port from 16500) |
 | `-srmp-join IP[:PORT]` | Join from the main menu (without a port, find the host on 16500–16509) |
-| `-srmp-cmdfile PATH` | Poll a file for test commands (`spawn`, `feed`, `upgrade`, `drones`, `count`, `join`, `upnp`, `pause`, `menu`, `quit` and more) |
+| `-srmp-cmdfile PATH` | Poll a file for test commands (`spawn`, `feed`, `upgrade`, `drones`, `count`, `join`, `upnp`, `pause`, `ui`, `nav`, `submit`, `cancel`, `press`, `confirm`, `menu`, `quit` and more) |
 | `-srmp-lag MS` / `-srmp-loss FRACTION` | Simulate an internet link |
 
 Results are written to the game log with the prefix `[AUTOTEST]`.
@@ -183,6 +186,7 @@ Results are written to the game log with the prefix `[AUTOTEST]`.
 - [x] Self-healing upgrade sync
 - [x] Automatic host save backups
 - [x] Fixed hosting port with automatic UPnP port mapping
+- [x] Multiplayer screen in the game's own menus, with controller support
 - [ ] Server codes, if players want them back (a replacement for the offline code service)
 - [ ] Test as an SRML mod
 - [ ] Bugs from the [original list](https://github.com/SatyPardus/srmp-public) that haven't been checked yet:
