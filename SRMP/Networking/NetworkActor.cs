@@ -131,6 +131,9 @@ namespace SRMultiplayer.Networking
 
         public void PositionRotationUpdate(Vector3 pos, Quaternion rot, bool immediate)
         {
+#if DEBUG
+            Debugging.ActorProbe.Sample(this);
+#endif
             if (Vector3.Distance(pos, m_ActualPosition) > 10f) // Teleport detection
             {
                 immediate = true;

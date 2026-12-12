@@ -92,7 +92,11 @@ namespace SRMultiplayer
             Out($"active host={m_HostPort} save={m_Save} join={m_Join} cmdfile={m_CmdFile} user={user}");
         }
 
-        private static void Out(string msg) => SRMP.Log(msg, "AUTOTEST");
+        internal static void Out(string msg) => SRMP.Log(msg, "AUTOTEST");
+
+#if DEBUG
+        private void LateUpdate() => Debugging.ActorProbe.Tick();
+#endif
 
         private void Update()
         {
@@ -414,6 +418,19 @@ namespace SRMultiplayer
                 case "own": // own ACTOR_ID  -> take the actor's ownership, as vacuuming it up does
                     Globals.Actors[int.Parse(a[1])].TakeOwnership();
                     break;
+#if DEBUG
+                case "hitch": // hitch SECONDS: freeze the main thread, like a real frame hitch
+                    Out("hitch start");
+                    System.Threading.Thread.Sleep((int)(float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture) * 1000));
+                    Out("hitch end");
+                    break;
+                case "actorprobe": // actorprobe [RADIUS|off]: once a second, speed and update bursts of other players' actors
+                    Debugging.ActorProbe.Toggle(a);
+                    break;
+                case "netstats": // round-trip time, clock offset and Lidgren's statistics per connection
+                    Debugging.ActorProbe.NetStats();
+                    break;
+#endif
                 case "currency":
                     Out("currency " + scene.PlayerState.GetCurrency());
                     break;

@@ -22,6 +22,9 @@ namespace SRMultiplayer.Networking
             if (!Globals.PacketSize.ContainsKey(type))
                 Globals.PacketSize.Add(type, 0);
             Globals.PacketSize[type] += im.LengthBytes;
+#if DEBUG
+            Debugging.ActorProbe.Received(type, im);
+#endif
             switch (type)
             {
                 //Player animation

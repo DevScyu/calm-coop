@@ -31,6 +31,7 @@ namespace SRMultiplayer.Networking
 
         public ConnectionStatus Status;
         public NetPeerStatistics Statistics { get { return m_Client.Statistics; } }
+        public NetConnection Connection { get { return m_Client?.ServerConnection; } }
         public int Port { get { return m_Client.Port; } }
         public List<LocalGame> LocalGames = new List<LocalGame>();
 
