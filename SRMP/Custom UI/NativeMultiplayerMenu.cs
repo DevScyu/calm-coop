@@ -251,6 +251,8 @@ namespace SRMultiplayer
             else if (Globals.IsClient) GuestPage();
             else if (m_Page == Page.Name) NamePage();
             else NotHostingPage();
+            // Both players need the same build; this is where they compare it.
+            if (m_Page == Page.Home) Text("SRMP v" + Globals.Version);
 
             LinkPage();
             var keep = selectedName == null ? null : m_Column.GetComponentsInChildren<Selectable>().FirstOrDefault(s => s.name == selectedName);
