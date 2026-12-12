@@ -40,6 +40,7 @@ Some of what's different from SRMP 1525:
 
 * The host's world stays intact when a guest quits, and slimes make plorts when the other player feeds them.
 * Drones no longer stall or freeze.
+* Guests keep their vacpack: the host's save remembers it, so it's there when they rejoin.
 * The host's save is backed up when hosting starts and every 10 minutes.
 * A Multiplayer screen in the game's own menus, usable with a controller.
 * No port to type. Hosting asks the router to open the port through UPnP, so friends outside your home network can join.
